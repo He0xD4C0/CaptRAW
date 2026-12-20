@@ -5,7 +5,8 @@
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./export-options": { "types": "./dist/export-options.d.ts", "import": "./dist/export-options.js" },
     "./presets": { "types": "./dist/presets.d.ts", "import": "./dist/presets.js" },
-    "./synchronize": { "types": "./dist/synchronize.d.ts", "import": "./dist/synchronize.js" }
+    "./synchronize": { "types": "./dist/synchronize.d.ts", "import": "./dist/synchronize.js" },
+    "./render-v2": { "types": "./dist/render-v2.d.ts", "import": "./dist/render-v2.js" }
   },
   "scripts": { "build": "tsc", "typecheck": "tsc --noEmit", "dev": "tsc --watch --preserveWatchOutput" },
   "devDependencies": { "typescript": "7.0.2" }

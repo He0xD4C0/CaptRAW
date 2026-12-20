@@ -1,0 +1,69 @@
+name: Core RPC stack
+
+on:
+  push:
+    paths:
+      - 'core/**'
+      - 'packages/contracts/render-v2.ts'
+      - 'tests/unit/core-stdio-events.test.mjs'
+      - '.github/workflows/core-rpc.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'packages/contracts/render-v2.ts'
+      - 'tests/unit/core-stdio-events.test.mjs'
+      - '.github/workflows/core-rpc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: ${{ matrix.os }} (Release)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+      - name: Configure
+        run: cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/core --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build/core -C Release --output-on-failure
+      - name: Cross-language JSONL contract
+        shell: bash
+        run: |
+          probe="$(find build/core -type f \( -name captraw_rpc_stdio_probe -o -name captraw_rpc_stdio_probe.exe \) | head -n 1)"
+          test -n "$probe"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            probe="$(cygpath -w "$(realpath "$probe")")"
+          else
+            probe="$(realpath "$probe")"
+          fi
+          CAPTRAW_RPC_STDIO_PROBE="$probe" node --test tests/unit/core-stdio-events.test.mjs
+
+  sanitizers:
+    name: Ubuntu GCC ASan+UBSan (RelWithDebInfo)
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with sanitizers
+        run: >-
+          cmake -S core -B build/core-sanitize
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build/core-sanitize --parallel
+      - name: Test
+        run: ctest --test-dir build/core-sanitize --output-on-failure

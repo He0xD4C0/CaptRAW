@@ -117,7 +117,7 @@ export function App() {
   useEffect(()=>{if(selectedSpot)setSpotSource(selectedSpot.source);},[selectedSpot?.source.x,selectedSpot?.source.y]);
   const profileName=a?.colorProfile?.mode==='inherited'
     ?w.active?.image.inputProfiles?.find(p=>p.reference===a.colorProfile?.reference)?.name||'配方中的配置文件'
-    :w.active?.image.inputProfiles?.find(p=>p.id===(a?.colorProfile?.mode||'auto'))?.name||'ART 默认显影';
+    :w.active?.image.inputProfiles?.find(p=>p.id===(a?.colorProfile?.mode||'auto'))?.name||'默认显影';
   const component=selected?.components?.find(c=>c.id===componentId)||selected?.components?.[0];
   const geometry=selected?.components?(component?{...selected,...component,brush:component.brush,referenceAngle:component.referenceAngle,geometryReference:component.geometryReference,id:selected.id,enabled:selected.enabled&&component.enabled}:undefined):selected;
   const object=useObjectSelection(w.flush,({raster,referenceAngle})=>{

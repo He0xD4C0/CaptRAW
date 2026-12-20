@@ -1,0 +1,207 @@
+# Linux/WSL2 验证记录（Core 与 Lib）
+
+> 日期：2026-12-20。验证范围仅限本机 WSL2 Ubuntu 上的库级构建、CTest 与传输探针；不包含
+> Linux 桌面、Electron、打包、Linux GPU、真实 RAW 解码/渲染或真实 Core 产品进程。
+
+## 环境
+
+- WSL2：`Linux Hexified-Fubuki 6.18.58.1-microsoft-standard-WSL2 x86_64`
+- 发行版：Ubuntu（WSL），内存约 3.9 GiB
+- 编译器：GCC/G++ `15.2.0`（`Ubuntu 15.2.0-16ubuntu1`）
+- 通过 apt 安装：CMake `4.2.3`、Ninja `1.13.2`
+- 源码目录只读经 `/mnt/c/Users/He0xD/CodeBank/CaptRAW/{core,lib}`；所有构建在独立 `/tmp`
+  目录进行并已清理；未修改仓库之外的构建结果。
+
+## 结果
+
+| 目标 | 配置 | CTest | Checks | Warnings |
+|---|---|---|---:|---|
+| `core` | `-G Ninja -DCMAKE_BUILD_TYPE=Release`，`--parallel 1` | **22/22** | 17,863 / 0 failures | 0 |
+| `lib` | 默认 `BUILD_SHARED_LIBS=OFF`，Release，`--parallel 1` | **18/18** | 77,716 / 0 failures | 0 |
+| `lib` | `BUILD_SHARED_LIBS=ON`，Release，`--parallel 1` | **18/18** | 77,716 / 0 failures | 0 |
+| `core` | `-fsanitize=address,undefined`，RelWithDebInfo，`--parallel 1` | **22/22** | 17,863 / 0 failures | 0 编译警告 |
+| `lib` | `-fsanitize=address,undefined`（Round89 起无 enum 排除），RelWithDebInfo，static OFF / shared ON | **18/18**（两配置） | 77,716 / 0 failures | 0 编译警告 |
+
+### Core 明细（22/22）
+
+memory 2603、resource_budget 69、stream_watermarks 150、lease_table 393、intent_coordinator 698、job_scheduler 137、json_codec 3603、
+core_dispatcher 97、json_hardening 40、terminal_codec 4712、terminal_bridge 4059、
+core_control_plane 90、scheduler_wiring 210、job_terminal 54、jsonl_transport 99、render_event 705、core_jsonl_connection 144，以及
+真实子进程 `captraw_rpc_stdio_probe` 与其 `--simulate-start` 取代事件用例
+`captraw_rpc_stdio_probe_supersede`（无 `CAPTRAW_CHECK` 计数）通过。
+
+- GCC 首次暴露测试 `terminal_codec_test.cpp` 中 `parsesAsJson` 的 `json::parse` 返回值被
+  `(void)` 丢弃的 `-Wunused-result`；改为接收局部变量后重新从零构建为 0 warnings。
+- `terminal_bridge_test.cpp` 的未使用辅助函数已在 Windows Clang 验证中删除。
+- `captraw_rpc_stdio_probe` 在 Linux 上真实读取 JSONL 并输出 2 个 LF 行、无 CR；二进制/文本
+  行为与 Windows `_O_BINARY` 路径一致。
+- 2026-12-20 后续新增的 `BUILD_TESTING` 诊断目标 `captraw_rpc_terminal_probe`（不注册 CTest）
+  也在 WSL GCC 15 全新构建成功（0 warnings），Core 仍为 14/14；它的真实终态/租约文件
+  端到端验证在本机 Windows MSVC + Node Shell 客户端完成，未做 Linux 端到端运行。
+- 2026-12-20 Round50：新增 `JobScheduler` 纯状态机（latest-wins、fit/detail 独立、优先级/FIFO、并发槽位、安全取消点抢占、会话关闭/重开），独立测试 **137 checks**；Core MSVC 与 WSL GCC 均 **15/15、0 warnings**，总 **17,451 checks / 0 failures**。尚未接入 Core RPC/渲染器/租约回收。
+- 2026-12-20 Round51：新增 `resource_budget.hpp/cpp` 纯规划器（物理可用 - GPU共享 - Electron RSS - 安全余量，饱和防溢出，按显式百分比取整 budget/high/low）；`captraw_resource_budget_smoke` **69 checks**，并与 BufferStore 高低水位联动；MSVC 与 WSL GCC 均 **16/16、0 warnings**，Core 总 **17,520 checks / 0 failures**。未接入 OS/GPU/Electron 实测采集或真实 Core 调度。
+- 2026-12-20 Round52：新增 `captraw_resource_probe` 平台 CLI（Linux 从 `/proc/meminfo`
+  读取 `MemTotal`/`MemAvailable`，缺失时回退 `sysinfo`；Windows `GlobalMemoryStatusEx`）；
+  WSL GCC 15 目标构建 0 warnings，运行输出 Linux 物理内存并套用显式 GPU 共享/Electron
+  RSS/安全余量，JSON 的 budget/high/low 经独立 Python 核对通过；只做物理内存实测，
+  GPU/RSS 仍为调用者输入，不是自动采集或真实 Core 集成。
+- 2026-12-20 Round56：`CoreRpcDispatcher`/`CoreControlPlane` 原子接入 `JobScheduler`
+  （`render.intent` 优先级映射、先调度快照后协调器提交、拒绝恢复快照、会话双写）；
+  `captraw_rpc_scheduler_wiring` **206 checks**。MSVC 与 WSL GCC 均 **22/22、0 warnings**，
+  Core 总 **17,863 checks / 0 failures**。真实 renderer 执行/取消消费仍未接线。
+- 2026-12-20 Round57：`CoreRpcDispatcher` 为真实发生的同流 `Superseded` 取消生成预编码
+  `render.superseded` 事件并由 `CoreControlPlane::takeRenderEvents()` 取出；事件入队容量
+  在协调器提交前预留，拒绝/回滚无事件；`Preempted` 不发该事件，`jobId` 原型约定为
+  `core-job-<调度 id>`。`scheduler_wiring` 70→**206 checks**；MSVC/WSL GCC 均 **22/22、
+  0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round58：`CoreJsonlConnection::flushRenderEvents()` 显式排空 Core 生成的
+  `render.superseded` 队列并逐行写 LF（失败标志/写出数；不改变 serveNextLine 单行响应）。
+  `captraw_rpc_core_jsonl_connection` 65→**91 checks**，真实 JSONL 两代 intent+acquire
+  触发并解码校验事件；MSVC/WSL GCC 均 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round64：`CoreJsonlConnection::serveNextLineAndFlushEvents()` 一步写响应后自动 flush 事件；响应写失败不 flush、事件写失败返回 WriteFailed、eventsWritten 输出写出数。`core_jsonl_connection` 91→**144 checks**（两代 fit 一步输出两响应+一行可解码 render.superseded）；MSVC/WSL GCC **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round65：`CoreControlPlane(maxRunningJobs = 2)` 默认 2 槽位允协议要求的
+  fit+detail 并行（0 归一 1）；需单槽抢占/串行测试显式传 1。`scheduler_wiring` 124→
+  **206 checks**（默认双槽 fit+detail 同时运行、第三作业 CapacityFull、0→1）；MSVC/WSL
+  GCC 全量 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round66：`.github/workflows/core-rpc.yml` 增加 Node 24.22.2 setup、`packages/contracts/render-v2.ts`/`tests/unit/core-stdio-events.test.mjs` 路径触发，并在 CTest 后定位构建探针、以绝对路径设置 `CAPTRAW_RPC_STDIO_PROBE` 运行 3 个跨语言测试（Windows 用 `cygpath -w`）。本地仅静态检查 YAML/结构（无 tab/CR）与提取 run 块 `bash -n` 通过；**GitHub Actions 远端未执行**，Core CTest/checks 不变 22/22、17,863。
+- 2026-12-20 Round67：Windows 重测 Vulkan caps probe 仍无 `vulkan-1.dll`（退出3），未产生硬件 GPU 证据；Core 竞态测试验证运行作业已被请求 Superseded 后渲染先调用 failRenderJob 能完成、事件队列顺序 superseded→error、晚到取消 ack/重复失败 NotFound、新代可启动。`scheduler_wiring` 140→**206 checks**；MSVC/WSL GCC 均 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round68：`CoreControlPlane::closeSession` 在调度器会话打开且 `closeSession` 返回 `!closed` 时不再关闭协调器，保持两侧一致可重试；新增未知会话/正常幂等/仅调度器外部关闭的控制面关闭用例。`scheduler_wiring` 167→**206 checks**；MSVC/WSL GCC 全量 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。分配失败分支未注入实测。
+- 2026-12-20 Round69：新增第 9 ART 切片 `captraw_saturation`（`saturation.hpp/.cpp`，`captraw::sat::apply`：显式工作空间亮度行、ART 0..65535 标度、饱和度/自然饱和度、`2^-16` 噪声阈值/下界与 float 顺序；`std::pow` 替代 `pow_F`，非位精确 ART oracle，无效输入不改输出，不注册 DSO）。`captraw_saturation_smoke` **47 checks**；`docs/ART-IMPORTS.json` 9 imports/18 local/35 upstream，真实固定树 SHA 校验通过，Node art-imports 18/18（有树）。MSVC 静态与 WSL GCC OFF/ON 各 **18/18、0 warnings**，Lib 总 **77,716 checks**。
+- 2026-12-20 Round70：第 9 切片 `captraw_saturation` 验证矩阵补齐：Windows MSVC 14.44
+  `BUILD_SHARED_LIBS=ON` 全量 **18/18、0 warnings**；Windows Clang-cl 23.1.7 静态全量
+  **18/18、0 warnings**（含新静态库与 smoke）；Lib 默认合成总 checks 保持 **77,716**。
+  仍无 macOS/实体 Linux GPU/真实 ART 完整渲染 oracle。
+- 2026-12-20 Round71：新增第六个可加载模块 `captraw_saturation_module`（`modules/saturation/saturation_module.cpp`，算子 `captraw.saturation`，v1 identity `captraw.modules.saturation`）：链接 `captraw_saturation`，0 字节参数位精确恒等（保留 NaN/Inf 位），8 字节 `saturation,vibrance` 固定 sRGB 亮度行，20 字节追加显式亮度行；非空参数先检查 ROI 全 finite，拒绝错误长度/非有限/错误格式/非原位重叠，支持 padding 保持、原位一致视图与逐行取消。`tests/saturation_module_smoke.cpp` 经真实 `captraw_module_load` 加载运行 **66 checks**。MSVC 静态与 WSL GCC OFF/ON 各 **18/18、0 warnings**，Lib 总 **77,716 checks / 0 failures**（新增 DSO/测试后文件 73、模块 6、测试 21）。
+- 2026-12-20 Round72：`operator_family_smoke` 扩为六模块真实链：exposure→chmixer→whitebalance→softlight→tonecurve→saturation（argv 新增 DSO 路径，20 字节参数 saturation+30/vibrance+20/显式亮度行 {0.20,0.70,0.10}），新增 numpy float32 独立预计算 kStage6 容差 0.5、五阶段输出不被后续阶段改写、saturation 首行取消不写、12 字节非法参数拒绝不写。operator family 87→**106 checks**；MSVC 静态与 WSL GCC OFF/ON 各 **18/18、0 warnings**，Lib 总 **77,716 checks / 0 failures**。
+- 2026-12-20 Round73：saturation DSO 与六模块链加入后补齐 Windows 验证矩阵：MSVC 14.44 `BUILD_SHARED_LIBS=ON` 全量 **18/18、0 warnings**；Clang-cl 23.1.7 静态 Release 全量 **18/18、0 warnings**（均含真实加载 `captraw_saturation_module` 的 module smoke 与六模块 operator family）；Lib 默认合成总 checks 保持 **77,716**。macOS/真实GPU/真实ART oracle 仍未验证。
+- 2026-12-20 Round74：`THIRD_PARTY.md` 新增候选 Core/Lib ART 直接导入记录（链接 ART-IMPORTS manifest/规则、9 imports/18 local/35 upstream、saturation-vibrance）与 DCP-ATTRIBUTION 说明（成工具/160 .dcp 元数据、不嵌入 DCP、非再分发许可裁定、待最终发布审计）；`tests/unit/license.test.mjs` 新增第三方声明链接防回退 test。Node `license.test.mjs` + `art-ui-branding.test.mjs` 共 **6/6 pass**（含许可 SHA/工作区GPL/许可对话框保留）；未改 Core/Lib 测试，Core 22/22 17,863、Lib 18/18 77,716 保持。
+- 2026-12-20 Round75：`captraw_rpc_stdio_probe` 增 `--simulate-fail`（与 `--simulate-start` 互斥，同时传退出2）：ResponseWritten 后 acquireNext 并 failRenderJob("diagnostic_error","simulated renderer failure",false)，每次响应后 flush `render.error`。新增 CMake 子进程检查 `captraw_rpc_stdio_probe_fail`（两代fit→4行 LF：resp1/error1/resp2/error2，gen1/2、jobId core-job-1/2、code/message/retryable，无CR/stderr/退出0）；MSVC/WSL GCC 均 **22/22、0 warnings**，checks 仍 **17,863**（探针无 CHECK）。Node `core-stdio-events.test.mjs` 增第4用例：无env 4 skip；真实探针 **4/4 pass**，parseRenderEventV2 校验两 error 字段。
+- 2026-12-20 Round76：`captraw_rpc_stdio_probe` 增 `--simulate-terminal`（与 start/fail 三选一互斥，同时传2+ flag 退出2）：响应后 acquireNext 并 completeRenderJob 提交合成 2x2 RGBA base payload/布局/metadata，真实创建协调器租约并 `connection.writeEvent` 输出 `render.terminal`。新 CTest `captraw_rpc_stdio_probe_terminal` 对两代fit输出4行LF（resp1/terminal1/resp2/terminal2；session/generation1/2/jobId core-job-1/2、width/height2、rgba8、srgb、role base、leases数组，无CR/stderr/退出0）；MSVC/WSL GCC 均 **22/22、0 warnings**，checks仍 **17,863**。Node core-stdio-events 增第5用例：无env5 skip，设真实探针 **5/5 pass**，parseRenderEventV2 验证两条 terminal 及租约字段（leaseId非空、base/rgba8/srgb/2x2/rowBytes8）。
+- 2026-12-20 Round77：`CoreRpcDispatcher` 新增 `kRenderEventCapacity=1024`、`pendingRenderEventCount()`（控制面透传）；同流 Superseded 事件将超限时在提交协调器前回滚调度器快照并返回 internal_error "render.intent: render event queue full"，协调器水位/运行作业/事件队列不变；排空后可重试。新 `testRenderEventQueueBackpressure` 生成 1024 条真实取代事件→第1025次拒绝→验证首/尾事件字段与状态→排空→同代重试成功。`scheduler_wiring` 179→**206 checks**；MSVC/WSL GCC **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round78：`CoreJsonlConnection` 增 `deferredEvents_`/`deferredRenderEventCount()`；`flushRenderEvents()` 写失败时只丢弃失败行，保留后续未写尾部；流修复后下次 flush 先补发旧尾部再写新取事件。新增 `testEventWriteFailureRetainsDeferredTail`：填3条 superseded 事件到可切换失败 ostream，首次 flush 0写出/失败/保留2条、协调器队列0；清除流失败后 flush 写2条（gen2→3、gen3→4，旧失败gen1→2不重试）且无 CR，后续 flush 0；`core_jsonl_connection` 113→**144 checks**；MSVC/WSL GCC **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round79：默认 `node --test tests/unit` 盘点 **189 tests：161 pass / 11 fail / 17 skipped**；11 文件全部因环境缺 `node_modules`（`esbuild`、`@captraw/contracts`、`@captraw/desktop-core`）模块解析失败，不是代码回归，完整前端/native测试未验。`art-ui-branding.test.mjs` 增第3 test：遍历 `apps/desktop` 的 ts/js/mjs/html/css（跳过 node_modules/dist/out/build），非注释行唯一允许命中为 `apps/desktop/electron/main.ts:315` 的许可对话框（含 CaptRAW 许可证与版权/CaptRAW 包含 ART、RawTherapee/type info），其他任何 ART/RawTherapee/artraweditor 命中失败；断言 allowed 恰为该行。首跑因 Windows `relative()` 反斜杠与期望 `/` 不符失败，归一 POSIX record 后 `art-ui-branding.test.mjs`+`license.test.mjs` **7/7 pass**、`node --check` 通过。tests/README 增无 node_modules 时能/不能直接跑哪些测试的环境限制说明。未改 Core/Lib，计数保持 Core22/22 17,863、Lib18/18 77,716。
+- 2026-12-20 Round80：新增 `core/rpc/tests/data/stdio_probe_terminal_ack_input.jsonl`（intent1→frame.ack lease-1→intent2→frame.ack lease-2，均为 session probe-session、generation1/2）与 CTest `captraw_rpc_stdio_probe_terminal_ack`：无需改动探针源码，利用 `--simulate-terminal` 自动完成与 `LeaseTable` 确定性 ID，真实 stdio 产生6行LF（响应+terminal+ack）×2代，两次 acknowledged:true、包含 leaseId lease-1/lease-2、无 false/CR/stderr/退出0。Node `core-stdio-events.test.mjs` 第6用例使用 rfc/TS `parseFrameAckResultV2` 校验每代响应/terminal/ack响应及顺序；无env 6 skipped，设真实探针 **6/6 pass**。MSVC/WSL GCC 均 **22/22、0 warnings**，总 checks保持 **17,863 / 0 failures**（fixture/Node不计C++ CHECK）。
+- 2026-12-20 Round81：`saturation_module` 非空参数的 finite 预扫每行调用 `captraw_cancel_requested`，取消可在预扫阶段无写中止；`saturation_module_smoke` 新增每行取消时点测试：预扫第1/2行/首写行前取消均CANCELLED且输出全sentinel；2行预扫+写第1行后第二次写前取消时 calls=4、首行已写、padding与第二行全sentinel。smoke 66→**92 checks**；MSVC静态与WSL GCC OFF/ON **18/18、0 warnings**，Lib总 **77,716 checks / 0 failures**。
+- 2026-12-20 Round82：`.github/workflows/lib-kernel.yml` 增路径触发（`scripts/art-imports.mjs`、`docs/ART-IMPORTS.json`、`docs/DCP-ATTRIBUTION.json`、四个 unit 测试、`THIRD_PARTY.md`）及 `provenance` job（ubuntu-latest+Node24.22.2）：运行 `node scripts/art-imports.mjs validate` 与 `node --test art-imports/dcp-attribution/license/art-ui-branding`。本地等价：manifest rc0，9 imports/18 local/35 upstream、明确提示 upstream hashes not checked（无归档仅结构/固定 pin/本地来源头，发布仍需 `--upstream-root`）；Node **27 tests：25 pass / 2 skip / 0 fail**（skip 为无上游/160DCP资产树）。YAML 仅静态检查 LF/无tab/缩进结构，环境无 YAML 解析器；Actions 远端未运行。未改 Core/Lib，计数保持 Core22/22 17,863、Lib18/18 77,716。
+- 2026-12-20 Round83：Round81 saturation 预扫取消轮询与92-check smoke 后补跑验证矩阵：Windows MSVC14.44 `BUILD_SHARED_LIBS=ON` 全量 **18/18、0 warnings**；Clang-cl23.1.7 静态 Release 全量 **18/18、0 warnings**（`captraw_saturation_module_smoke` 92 checks 与 `captraw_operator_family_smoke` 106 checks 均通过）。连同 MSVC 静态及 WSL GCC OFF/ON，Lib 当前五套配置全量通过；总 checks **77,716 / 0 failures**。未跑 macOS/sanitizers/真实像素oracle。
+- 2026-12-20 Round84：修复 `CoreRpcDispatcher::failJob` 绕过 `kRenderEventCapacity=1024` 的缺口：新增 `JobFailureStatus::QueueFull=5`；运行作业校验后在编码/预留/completeJob 前判满，返回QueueFull且作业仍Running、cancelRequested false、不完成、不入队。扩 `testRenderEventQueueBackpressure`：满1024事件时对当前作业 failRenderJob("render_failed","queue full probe",true)→QueueFull、pending仍1024、isRunning true、cancelRequested false；后续 superseded拒绝/排空重试原断言仍过。`scheduler_wiring` 206→**210 checks**；MSVC/WSL GCC **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+- 2026-12-20 Round85：新增 Core Clang 验证：Clang-cl23.1.7 静态 Release（vcvars64+CC/CXX clang-cl）全量构建+Ctest。首次 22/22 通过但2告警：`core/tools/resource_probe.cpp` 的 `satMul(57)`、`readHexId(294)` 仅 `__linux__` 分支使用。按使用分支以 `#if defined(__linux__)` 包裹 `satMul`/`hexDigit`/`readHexId` 定义（不改变 Windows/Linux 行为，不用屏蔽告警）；复跑 Clang **22/22、0 warnings**。同步回归 MSVC14.44 **22/22、0 warnings**、WSL GCC15 **22/22、0 warnings**；总 checks保持 **17,863 /0 failures**。未跑 Core shared/macOS/sanitizers。
+- 2026-12-20 Round86：首次 Core WSL ASan+UBSan 全量暴露 `BufferStore::add` 的 `SIZE_MAX-1` 测试分配 ASan abort；加分配前 `size > PTRDIFF_MAX -> AllocationFailed`（Cold/Hot/Warm 相应分支，预算可行性先行）。首版守卫在预算前误使 `SIZE_MAX` wrap 返回AllocationFailed而非BudgetExhausted，测试发现后移到正确顺序。ASan+UBSan+detect_leaks全量 **22/22、0 warnings**；MSVC14.44、Clang-cl23.1.7、WSL GCC15普通全量各 **22/22、0 warnings**，总checks保持 **17,863 /0 failures**。
+- 2026-12-20 Round87：首次 Lib WSL GCC ASan+UBSan 全量（RelWithDebInfo，shared static，flags `-fsanitize=address,undefined -fno-omit-frame-pointer`）：build 0 warnings；**5 测试失败均为故意非法枚举夹具**被 UBSan enum 拦截：kernel_smoke（caption_status=9999）、module_loader_smoke（module_load_status=9999）、exposure/tonecurve/whitebalance module_smoke（pixel_format=999）。这是测试用越界枚举值验证拒绝路径的调用端 UB，不是库越界。保持夹具，仅加 `-fno-sanitize=enum` 重跑 ASan+UBSan（其余检查/leak）：**18/18通过**，总 **77,716 checks /0 failures**、无 ASan/UBSan/leak 报告、build 0 warnings。无库源码改动。未跑完整无排除UBSan/Lib shared sanitizer/macOS。
+- 2026-12-20 Round88：Lib ASan+UBSan 扩到共享配置 `BUILD_SHARED_LIBS=ON`（RelWithDebInfo、`-fsanitize=address,undefined -fno-sanitize=enum -fno-omit-frame-pointer`、EXE/SHARED linker同sanitizer、ASAN leak/halt、UBSAN halt）：build0 warnings、CTest **18/18**、总77,716 checks/0 failures、无 ASan/UBSan/leak 报告。涵盖共享 exposure/tonecurve/whitebalance/softlight/chmixer 库、DCP/colortemp 等及六 DSO 加载。与 static OFF ASan 一起构成当前两配置通过；enum夹具仍未无排除验证。
+- 2026-12-20 Round89：消除 Lib sanitizer 的全局枚举排除：先为 5 个测试 `enum_from_bits` 模板加函数级 `no_sanitize("enum")`（GCC/Clang 宏 guard），完整 ASan+UBSan 再暴露库校验入口加载故意非法枚举：`lib/src/cache_key.cpp` `prepare_spec` 的 format、`lib/src/buffer.cpp` `captraw_pixel_format_bytes_per_pixel` 与 `captraw_buffer_validate`。对这三个 ABI 边界函数加同样的最小属性（局部隔离，不排除整个库/测试），再次 `-fsanitize=address,undefined -fno-omit-frame-pointer` **无 `-fno-sanitize=enum`**：static OFF 与 shared ON 各 **18/18、0 warnings、无 ASan/UBSan/leak 报告**；MSVC14.44静态与Clang-cl23.1.7静态各 **18/18、0 warnings**。checks保持 **77,716 /0 failures**。未跑Clang UBSan（Clang仅普通编译验证属性）。
+- 2026-12-20 Round90：CI 定义补 sanitizer job：`.github/workflows/lib-kernel.yml` 新增 `sanitizers`（ubuntu-latest GCC，RelWithDebInfo、`BUILD_SHARED_LIBS=OFF`、CXX `-fsanitize=address,undefined -fno-omit-frame-pointer`、EXE/SHARED linker同 flags；env ASAN detect_leaks/halt、UBSAN halt）对应本地 Round89 18/18 无 enum 排除；`.github/workflows/core-rpc.yml` 新增 `sanitizers`（ubuntu-latest GCC，RelWithDebInfo、CXX/EXE flags 同上，env 同上）对应本地 Round86 22/22。两文件经 WSL PyYAML 6.0.3 实际解析 jobs：lib-kernel [kernel,provenance,sanitizers]、core-rpc [core,sanitizers]，检查折叠 run 命令完整。Actions 远端未实跑；默认生成器/runner 资源与本地 WSL Ninja 不同，Windows job 未改。未改Core/Lib，计数保持 Core22/22 17,863、Lib18/18 77,716。
+- 2026-12-20 Round91：sanitizer 局部 enum 属性加入后最终 Lib WSL GCC 普通静态 OFF/共享 ON 回归：build 各 0 warnings、CTest 各 **18/18、0 failures**（合计 checks按默认17 smoke/模块链为77,716，探针无）。至此最终状态 Lib：普通 MSVC/WSL OFF+ON/Clang 18/18 0 warnings；完整 ASan+UBSan 无enum排除 WSL OFF+ON 18/18 0 warnings。Core 未改，仍22/22 17,863。仅文档追加，无新特性，未跑macOS/Actions远端/真实像素。
+- 2026-12-20 Round92：最终固定 ART 来源树复核：重新下载 `1e0e12c62e4f329d30bb5624d62a23a663ffbe6b` 归档，SHA256 `cee0ccf7…a1855`匹配；`node scripts/art-imports.mjs validate --upstream-root <解压根>` 退出0，imports9/local18/upstream35、upstream hashes verified（35 files）。设 `CAPTRAW_ART_UPSTREAM_ROOT` 运行 art-imports/dcp-attribution/license/art-ui-branding 四测试 **27 tests /27 pass /0 fail /0 skipped**（含真实160 DCP树校验）；归档/树/临时env均已清除。无源码改动。
+- 2026-12-20 Round93：补齐 `.github/workflows/lib-kernel.yml` 路径触发：provenance job 运行 license/art-ui-branding 会读 LICENSE、COPYRIGHT、四个 workspace package.json 与 apps/desktop 源，因此 push/pull paths 增 LICENSE、COPYRIGHT、package.json、apps/desktop/package.json、packages/{desktop-core,contracts}/package.json、apps/desktop/**。WSL PyYAML6 解析成功：push/pull 各17项且一致/无重复，jobs[kernel,provenance,sanitizers]，3452 bytes LF/cr0/tab0；Actions 远端仍未实跑。未改测试/源码/计数（Core22/22 17,863、Lib18/18 77,716）。
+- 2026-12-20 Round94：最终卫生审计：core/lib 自有源码 TODO/FIXME/XXX/HACK=0；仅 vendored `core/rpc/third_party/nlohmann/json.hpp` 4处上游TODO未改。清理 TEMP 残留早期辅助脚本 `captraw-dcp-apply-static.cmd` 后 `captraw-*`=0、WSL `/tmp` clean；`git diff --check=0`。CMake 直接 add_test 文本计数不反映宏展开（Core实际22、Lib18以多次构建CTest为准）。无源码/测试改变，计数保持 Core22/22 17,863、Lib18/18 77,716。
+- 2026-12-20 Round95：最终 Core 跨语言复验：MSVC14.44 Release 全量构建+CTest **22/22、0 warnings**；以同一临时构建的真实 `captraw_rpc_stdio_probe.exe` 设 `CAPTRAW_RPC_STDIO_PROBE` 跑 Node/TS `tests/unit/core-stdio-events.test.mjs` **6/6 pass、0 skip、0 fail**（响应/superseded/error/terminal/frame.ack）。临时构建/日志清理；无源码改动，Core checks17,863、Lib77,716保持；Actions远端仍未运行。
+- 2026-12-20 Round97：交付树洁净审计：`core/` 66 文件、`lib/` 73 文件；扫描无 `.exe/.dll/.so/.a/.lib/.obj/.o/.pdb/.log`、CMakeCache 或 CMakeFiles 残留；TEMP `captraw-*`=0、WSL `/tmp` clean、`git diff --check=0`。未改源码/测试/计数（Core22/22 17,863、Lib18/18 77,716）。
+- 2026-12-20 Round59：`captraw_rpc_stdio_probe` 新增 `--simulate-start` 诊断模式（每次响应后
+  `acquireNext` 将排队作业标为运行，不渲染/不完成/不 ack），每次响应后调用
+  `flushRenderEvents()` 写出事件；Windows/WSL 真 OS 子进程两代 fit intent 收到两行响应
+  后跟一行 `render.superseded`（`generation=1, supersededBy=2, jobId=core-job-1, kind=fit`），
+  共 3 行 LF、无 CR/stderr，默认模式仍 2 行。新增 CTest `captraw_rpc_stdio_probe_supersede`，
+  Core **22/22、0 warnings**，checks 不变 **17,863**（无 CAPTRAW_CHECK）。
+- 2026-12-20 Round60：`CoreControlPlane::failRenderJob`/`CoreRpcDispatcher::failJob` 对运行作业预编码
+  `render.error`（含 retryable/kind/jobId=core-job-<id>）并预留事件队列后完成作业释放槽位；
+  空参数/未知/非运行作业不改状态。`JobScheduler` 增只读 `job()/isRunning()`；
+  `scheduler_wiring` 93→**206 checks**；MSVC/WSL GCC 均 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。
+  只由宿主显式失败触发，未自动生成错误。
+- 2026-12-20 Round61：`CoreControlPlane::completeRenderJob` 将运行作业与终态绑定，校验
+  session/kind/generation/jobId 后经 TerminalEventBridge 发布，仅 Published 才 completeJob；
+  新增 `captraw_rpc_job_terminal` **54 checks**（含非法布局/身份拒绝保留运行作业、成功发布
+  租约可读/可 ack、重复完成拒绝、协调器 DuplicateTerminal 保留运行作业）。MSVC/WSL GCC
+  均 **22/22、0 warnings**，总 **17,863 checks / 0 failures**。真实 renderer 自动执行仍未接。
+- 2026-12-20 Round53：`captraw_resource_probe` 增加可重复 `--electron-rss-pid PID`
+  测量显式进程 RSS（Linux `/proc/<pid>/status VmRSS`，Windows
+  `GetProcessMemoryInfo` WorkingSetSize），并入显式 Electron RSS。WSL GCC 15 目标
+  0 warnings；实测当前 shell PID `3,817,472 bytes` + 显式 1 MiB，JSON 含
+  `measuredElectronRssBytes`/`electronRssPids`，独立 Python 核对 reserved/budget/
+  high/low 通过，坏 PID 退出 4。不枚举 Electron 进程树、不自动采集 GPU。
+- 2026-12-20 Round54：`captraw_resource_probe` 增加 `--electron-process-tree ROOT_PID`
+  （Linux 遍历 `/proc/<pid>/status` PPid；Windows Toolhelp32 父 PID）。WSL GCC 15
+  目标 0 warnings；实测 shell 根 311 收集 2 个 PID（3,842,048 + 4,435,968 =
+  8,278,016 bytes），独立 Python 核对根包含、PID 去重、求和与 budget/high/low
+  全部通过，stderr 空。根必须由调用者指定，不按进程名自动识别 Electron。
+- 2026-12-20 Round55：`captraw_resource_probe` 增加可重复 `--electron-process-name NAME`
+  （Linux `/proc/<pid>/comm` 精确匹配，Windows Toolhelp32 `szExeFile` 大小写不敏感）。
+  WSL GCC 15 目标 0 warnings；`--electron-process-name bash --electron-process-name
+  no_such_captraw_proc` 命中 2 个 bash 进程（3,842,048 + 8,372,224 = 12,214,272 bytes），
+  独立 Python 核对查询列表、PID 去重、求和、reserved/budget/high/low 通过，stderr 空。
+  Linux comm 可能截断到 15 字符，不解析完整命令行；Windows 实测大小写不敏感匹配合并。
+- 2026-12-20 Round62：`captraw_resource_probe` 新增显式 `--gpu-probe` 原始适配器容量
+  报告（Windows DXGI `CreateDXGIFactory1/EnumAdapters1/GetDesc1` 过滤软件适配器并
+  对相同条目去重，Linux 最佳努力读 `/sys/class/drm/card*/device/mem_info_vram_total`）。
+  WSL GCC 15 目标构建 0 warnings，运行 `--gpu-probe --json` 得 `gpuProbeOk=true,
+  gpuAdapters=[]`（环境无 vram_total 节点）、默认 JSON 无 gpu 字段，独立 Python 核对
+  通过；Windows MSVC 实测去重得到 1 个 NVIDIA GeForce GTX 1070（vendor 4318/device
+  7041，dedicated 8,458,862,592、shared 8,461,248,512 bytes）并通过 Python 检查。
+  仅报告原始容量，不自动修改 `--gpu-shared`；Core CTest/checks 仍 22/22、17,863。
+- 2026-12-20 Round63：新增 `tests/unit/core-stdio-events.test.mjs` 可选跨语言校验
+  （`CAPTRAW_RPC_STDIO_PROBE` 指向构建的探针；未设则 3 tests skip）。Windows Node v26 +
+  MSVC 探针真实 spawn **3/3 pass**：TS `parseRenderIntentResultV2` 校验两条响应，
+  `parseRenderEventV2` 校验 `render.superseded`（无 lease 字段），默认模式无事件，
+  未知方法错误行保持；无 node_modules/Electron。WSL 未运行 Node（有 CMake 探针子进程
+  用例）；Core CTest/checks 不变 22/22、17,863。
+- 2026-12-20 Round48：`BufferStore` 新增显式高/低水位滞回（默认两者=预算）；高水位触发
+  温缓存 LRU 溢写/失败丢弃直至低水位或无温项，Hot 固定项不驱逐，支持 setter 立即执行与
+  release 压力。`captraw_core_memory_smoke` 2308→**2603 checks**（+295）；WSL GCC 15 与
+  MSVC 均 **14/14、0 warnings**，Core 总 **17,314 checks / 0 failures**。
+
+### Lib 明细（18/18，OFF 与 ON 相同；加入 ART saturation DSO 后的复测）
+
+kernel 292、module_loader 91、exposure 1929、tonecurve 2357、whitebalance 2721、dcp_metadata 2437、
+dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 169、softlight
+模块 125、chmixer 218、chmixer 模块 265、operator family 106、blackwhite 197、saturation 47、saturation 模块 92。合计 **77,716 checks / 0**。
+
+- 这是默认合成/常规运行；未设置真实 160 个 DCP 文件扫描环境变量，因此未重跑 77,716 之外的
+  真实 DCP 扫描计数（前轮带扫描合计 77,629；叠加 218、265、87 与新增 197 的 78,199 仅为算术值）。
+- `BUILD_SHARED_LIBS=ON` 同时验证 `.so` 模块加载、exposure/tonecurve/whitebalance/softlight/
+  chmixer 五个实际动态模块与静态 DCP/ColorTemp/softlight/chmixer 依赖链；新
+  `captraw_chmixer_module_smoke` 在 Linux 上也真实加载 `.so` 并通过 265 checks；
+  `captraw_operator_family_smoke` 经 `.so` 串联 exposure→chmixer→whitebalance→softlight→tonecurve 并通过 87 checks。
+- 2026-12-20 Round41：`captraw_vulkan_caps_probe`（无 SDK 头/不链接 loader 的动态能力探针）
+  在 WSL GCC 15 0 warnings 构建并实际运行，枚举 `libvulkan.so.1` 1.4.341 与 lavapipe
+  `llvmpipe (LLVM 21.1.8, 256 bits)`（CPU、compute queue、4,103,970,816 字节统一 heap）；
+  `--require-hardware` 返回 5。该工具不注册 CTest、不是 compute 后端，未测 GPU 性能。
+- 2026-12-20 Round42：条件目标 `captraw_vulkan_exposure_pilot` 使用临时解包官方头在 WSL
+  GCC 15 构建 0 warnings；默认拒绝软件设备返回 5，`--allow-software` 在 lavapipe 上运行
+  storage-buffer/push-constant compute pipeline，4096 floats 与 CPU 对照 0 mismatches、
+  maxAbsError=0、PASS。仅为功能 pilot（无 staging/tiling/多阶段/硬件或性能门槛结论）。
+- 2026-12-20 Round44：pilot 增基准参数（`--elements/--iterations/--require-threshold`）
+  构建 0 warnings；lavapipe 1,048,576 floats × 21 样本下 CPU P50/P95 `0.456/0.759 ms`、
+  GPU P50/P95 `0.764/1.038 ms`，speedup `0.597×/0.731×` 低于 1.5×，门槛正确退出 8；
+  功能输出仍 0 mismatch。该合成 harness 不是产品端到端或硬件基准。
+- 2026-12-20 Round46：新增第八个 ART 导入切片 `captraw_bw`（`blackwhite.hpp/cpp`，
+  `computeBWMixerConstants` + 无 gamma/无色偏 RGB 混合）及独立冻结 smoke
+  `captraw_blackwhite_smoke` **197 checks**（7 组 numpy float32 oracle、非法/非有限输入、
+  NaN/Inf 传播）；`LIB` OFF/ON 各 **16/16、0 warnings**，合计 **77,558 checks / 0**。
+  临时固定 ART tarball 解压树核对 **33 个上游 SHA** 全通过；只提供明确声明的子集，
+  未移植 gamma/colorCast，也无 ART 运行时 oracle。
+- 2026-12-20 Round49：`captraw_dcp_attribution` 在 WSL GCC 15 构建 0 warnings，
+  对固定 ART 解压树的 160 个 DCP 重新生成清单，JSON 与 `docs/DCP-ATTRIBUTION.json`
+  SHA-256 完全一致（160 路径/文件哈希独立 Python 也全部匹配）；不嵌入 DCP 数据。
+
+### ASan + UBSan 组合运行（Round86 更新：22/22；旧 14 项例外已修复）
+
+- 旧记录：Core 14 项时 13/14；`tests/buffer_store_smoke.cpp` 故意对 `SIZE_MAX - 1` 走到
+  `new[]` 验证 `AllocationFailed`，ASan 直接报 `requested allocation size ... exceeds
+  maximum supported size`（`allocator_may_return_null=1` 后仍 out of memory abort）。
+- Round86 修复：`BufferStore::add` 在预算/可行性检查之后、Cold 写入或 Hot/Warm `new[]`
+  之前，对 `size > PTRDIFF_MAX` 返回 `AllocationFailed`；`SIZE_MAX` 溢出仍先返回
+  `BudgetExhausted`（首版守卫顺序错误导致该断言失败，已移后并复验）。未改公共枚举语义或放宽 sanitizer。
+- 当前 WSL GCC 15 `-fsanitize=address,undefined -fno-omit-frame-pointer` RelWithDebInfo
+  全量 **22/22 通过**（`ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`、
+  `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`），无 AddressSanitizer/UBSan/leak 报告，
+  build warnings 0。MSVC/Clang-cl/WSL GCC 普通 Release 回归各 22/22、0 warnings，总 17,863 checks。
+- 未完成独立 UBSan-only 或 Lib/真实像素 ASan 全量；本轮 ASan 同时启用了 ASan+UBSan+leak 检测。
+
+## 已知环境注意事项
+
+- WSL 内存约 3.9 GiB，默认并行构建时 `cc1plus` 曾两次被 OOM 杀死；使用
+  `cmake --build <dir> --parallel 1` 后全部成功。这是构建环境限制，不是源码失败。
+- `.github/workflows/core-rpc.yml` 与 `lib/kernel.yml` 的 GitHub Actions 本体尚未在远端
+  实际运行；Ubuntu-latest runner 资源和共享库配置与本地 WSL 不完全等同。
+- 未验证：Linux ASan 共享库、真实 160 DCP 扫描、macOS、Linux Electron/桌面打包、Linux GPU、
+  原生 Core 渲染器或真实 RAW 管线。

@@ -42,6 +42,7 @@
 #include <cstring>
 #include <memory>
 #include <cstdio>
+#include <cstdlib>
 #include <cerrno>
 #include <png.h>
 namespace fs=std::filesystem;
@@ -83,6 +84,21 @@ static void writePreview(ae::IImage8 *image,const std::string &file) {
     for(int y=0;y<image->getHeight();++y)png_write_row(png,const_cast<png_bytep>(image->getData()+y*image->getWidth()*3));
     png_write_end(png,info);png_destroy_write_struct(&png,&info);fclose(fp);
 }
+static double traceElapsedMs(std::chrono::steady_clock::time_point from,std::chrono::steady_clock::time_point to){
+    return std::chrono::duration<double,std::milli>(to-from).count();
+}
+struct RequestTrace {
+    bool enabled=false;
+    double stopWaitMs=0,readyMs=-1,floatConvertMs=0,floatWriteMs=0,pngMs=0,histMs=0;
+    void reset(bool on,double stopWait){
+        enabled=on;stopWaitMs=stopWait;readyMs=-1;floatConvertMs=0;floatWriteMs=0;pngMs=0;histMs=0;
+    }
+    Json json(double totalMs)const{
+        return {{"stopWaitMs",stopWaitMs},{"rtMs",readyMs < 0 ? totalMs : readyMs},
+            {"floatConvertMs",floatConvertMs},{"floatWriteMs",floatWriteMs},
+            {"pngMs",pngMs},{"histMs",histMs},{"totalMs",totalMs}};
+    }
+};
 struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::ProgressListener,ae::MaskPreviewListener,ae::HistogramListener,ae::FloatPreviewListener {
     EventSink sink; std::string cache,path,id,cacheId; ae::InitialImage *initial=nullptr;
     ae::StagedImageProcessor *processor=nullptr;ae::DetailedCrop *detail=nullptr;ae::IImage8 *preview=nullptr;
@@ -108,7 +124,9 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
     std::string luminanceFingerprint;std::mutex previewMutex;std::condition_variable previewCondition;unsigned long previewGeneration=0;
     bool initialized=false,showingBefore=false;unsigned long frameSequence=0;
     std::chrono::steady_clock::time_point started;std::mutex eventMutex;
+    RequestTrace trace;
     Impl(const std::string &resources,const std::string &c,EventSink s):sink(s),cache(c) {
+        trace.enabled=std::getenv("CAPTRAW_TRACE")!=nullptr;
         fs::create_directories(cache);Gio::init();
         auto &o=art::gui::options;
         o.ART_base_dir=resources;o.user_config_dir=cache+"/settings";o.cacheBaseDir=cache+"/art-cache";
@@ -152,12 +170,16 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
         }
     }
     void floatPreviewReady(ae::Imagefloat &image,int,int,int sx,int sy,int width,int height,bool detailed)override{
+        const auto conversionStart=std::chrono::steady_clock::now();
         try{
             auto pixels=linearPixels(image,params.icm,sx,sy,width,height,monitorSpace,outputPreview);
+            const auto conversionEnd=std::chrono::steady_clock::now();
+            trace.floatConvertMs+=traceElapsedMs(conversionStart,conversionEnd);
             if(detailed&&fullDetailContext()){
                 fullDetailLinear=std::make_unique<LinearPixels>(std::move(pixels));
                 linearWindow(*fullDetailLinear,true,dx,dy,dw,dh);
             }else linearWindow(pixels,detailed);
+            trace.floatWriteMs+=traceElapsedMs(conversionEnd,std::chrono::steady_clock::now());
         }catch(const std::exception &e){linearFailure=true;error(std::string("浮点预览失败，未发布图像：")+e.what());}
     }
     bool wantsColorSample()const override{return samplingColor;}
@@ -211,23 +233,33 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
     }
     void setImage(ae::IImage8 *image,double,const pp::CropParams &)override{preview=image;}
     void delImage(ae::IImage8 *image)override{if(preview==image)preview=nullptr;delete image;}
+    void markReady(){
+        if(trace.enabled&&trace.readyMs<0)trace.readyMs=traceElapsedMs(started,std::chrono::steady_clock::now());
+    }
     void publish(ae::IImage8 *image,const std::string &type,int x=0,int y=0){
         if(!image||maskFailure||linearFailure)return;
         std::string name=cacheId+"-"+std::to_string(revision)+"-"+type+"-"+std::to_string(++frameSequence)+".png";
         std::string file=cache+"/"+name;
         std::array<std::array<unsigned,256>,3> histogram{};
         {art::utils::MyMutex::MyLock lock(image->getMutex());
-            writePreview(image,file);const auto *data=image->getData();
-            for(int i=0;i<image->getWidth()*image->getHeight();i++)for(int c=0;c<3;c++)++histogram[c][data[i*3+c]];}
+            const auto pngStart=std::chrono::steady_clock::now();
+            writePreview(image,file);
+            const auto pngEnd=std::chrono::steady_clock::now();trace.pngMs+=traceElapsedMs(pngStart,pngEnd);
+            const auto *data=image->getData();
+            for(int i=0;i<image->getWidth()*image->getHeight();i++)for(int c=0;c<3;c++)++histogram[c][data[i*3+c]];
+            trace.histMs+=traceElapsedMs(pngEnd,std::chrono::steady_clock::now());}
+        markReady();
         const auto elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
         Json mask=type=="detail"?detailMask:fitMask;
         if(type=="before"||selectedMask.empty()||!mask.is_object()||mask.value("id",std::string())!=selectedMask)mask=nullptr;
-        emit({{"event","preview"},{"frame",{{"sessionId",id},{"revision",revision},{"file",file},
+        Json frame={{ "sessionId",id},{"revision",revision},{"file",file},
             {"width",image->getWidth()},{"height",image->getHeight()},
             {"fullWidth",processor->getFullWidth()},{"fullHeight",processor->getFullHeight()},
-            {"kind",type},{"x",x},{"y",y},{"mask",mask},{"linear",linearEnabled?(type=="detail"?detailLinear:fitLinear):Json(nullptr)},{"luminance",luminanceEnabled&&type!="before"?(type=="detail"?detailLuminance:fitLuminance):Json(nullptr)},{"histogram",histogram},{"curveHistogram",type=="detail"?Json(nullptr):curveHistogram},{"elapsedMs",elapsed}}}});
+            {"kind",type},{"x",x},{"y",y},{"mask",mask},{"linear",linearEnabled?(type=="detail"?detailLinear:fitLinear):Json(nullptr)},{"luminance",luminanceEnabled&&type!="before"?(type=="detail"?detailLuminance:fitLuminance):Json(nullptr)},{"histogram",histogram},{"curveHistogram",type=="detail"?Json(nullptr):curveHistogram},{"elapsedMs",elapsed}};
+        if(trace.enabled)frame["trace"]=trace.json(elapsed);
+        emit({{"event","preview"},{"frame",frame}});
     }
-    void imageReady(const pp::CropParams &)override{previewAvailable=true;previewPending=true;{std::lock_guard<std::mutex> lock(previewMutex);++previewGeneration;}previewCondition.notify_all();}
+    void imageReady(const pp::CropParams &)override{markReady();previewAvailable=true;previewPending=true;{std::lock_guard<std::mutex> lock(previewMutex);++previewGeneration;}previewCondition.notify_all();}
     void setObservable(ae::HistogramObservable *)override{}
     bool updateHistogram()const override{return false;}
     bool updateHistogramRaw()const override{return false;}
@@ -256,6 +288,7 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
     }
     void setDetailedCrop(ae::IImage8 *image,ae::IImage8 *,const pp::ColorManagementParams &,
                         const pp::CropParams &,int x,int y,int,int,int)override{
+        markReady();
         if(fullDetailContext()){
             fullDetailImage=std::make_unique<ae::Image8>(image->getWidth(),image->getHeight());
             std::memcpy(const_cast<unsigned char *>(fullDetailImage->getData()),image->getData(),size_t(image->getWidth())*image->getHeight()*3);
@@ -266,7 +299,7 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
     void setProgress(double p)override{emit({{"event","progress"},{"progress",p}});}
     void setProgressStr(const Glib::ustring &)override{}
     void setProgressState(bool)override{}
-    void error(const Glib::ustring &m)override{emit({{"event","error"},{"message",std::string(m)}});}
+    void error(const Glib::ustring &m)override{emit({{"event","error"},{"message",std::string(m)},{"sessionId",id},{"revision",revision}});}
     void externalMaskError(const Glib::ustring &)override{
         maskFailure=true;
         error("蒙版文件在处理期间不可用，已停止发布结果。请恢复文件后重试。");
@@ -442,7 +475,11 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
         if(!requestedMonitor.empty()&&requestedMonitor!="display-p3"&&requestedMonitor!="display-p3-linear"&&requestedMonitor!="rec709-linear")throw std::runtime_error("Invalid monitor color space");
         const auto requestedOutputPreview=a.value("outputPreview",std::string());
         if(!requestedOutputPreview.empty()&&requestedOutputPreview!="srgb"&&requestedOutputPreview!="adobe-rgb"&&requestedOutputPreview!="prophoto-rgb"&&requestedOutputPreview!="display-p3"&&requestedOutputPreview!="rec2020")throw std::runtime_error("Invalid output preview color space");
-        processor->stopProcessing();curveSampler.reset();revision=a.at("revision");kind=before?"before":"fit";
+        const auto stopStarted=std::chrono::steady_clock::now();
+        processor->stopProcessing();
+        const double stopWaitMs=traceElapsedMs(stopStarted,std::chrono::steady_clock::now());
+        const bool tracing=trace.enabled;trace.reset(tracing,stopWaitMs);
+        curveSampler.reset();revision=a.at("revision");kind=before?"before":"fit";
         const Json previous=adjustments;
         const auto previousGrading=params.captrawGrading;
         const auto previousEffects=params.captrawEffects;
@@ -922,7 +959,11 @@ struct Engine::Impl: ae::PreviewImageListener,ae::DetailedCropListener,ae::Progr
     }
     Json viewport(const Json &a){
         if(!processor)throw std::runtime_error("No image is open");
-        processor->stopProcessing();revision=a.at("revision");
+        const auto stopStarted=std::chrono::steady_clock::now();
+        processor->stopProcessing();
+        const double stopWaitMs=traceElapsedMs(stopStarted,std::chrono::steady_clock::now());
+        revision=a.at("revision");
+        const bool tracing=trace.enabled;trace.reset(tracing,stopWaitMs);
         validateExternalMasks(showingBefore?baseline:params);
         if(maskFailure)throw std::runtime_error("蒙版处理失败，请恢复文件并重新调整照片后重试。");
         dx=std::clamp(a.value("x",0),0,processor->getFullWidth()-1);dy=std::clamp(a.value("y",0),0,processor->getFullHeight()-1);

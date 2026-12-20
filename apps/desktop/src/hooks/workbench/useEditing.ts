@@ -22,6 +22,7 @@ interface Options {
   setError:Dispatch<SetStateAction<string>>;
   setStatus:Dispatch<SetStateAction<string>>;
   setOpening:Dispatch<SetStateAction<boolean>>;
+  invalidateRender:()=>void;
   wbPending:boolean;
   setWbPending:Dispatch<SetStateAction<boolean>>;
   setSampling:Dispatch<SetStateAction<boolean>>;
@@ -40,7 +41,7 @@ interface Options {
 }
 
 export function useEditing(options:Options){
-  const {docs,setDocuments,idRef,targetsRef,targetDocuments,active,loading,editEpoch,profileEpoch,historyClock,historySnapshot,setError,setStatus,setOpening,wbPending,setWbPending,setSampling,samplingRef,sampleEpoch,frame,revision,rendered,maskRef,luminanceRef,colorRef,timer,renderDocument,previewThumbnail,syncProgress}=options;
+  const {docs,setDocuments,idRef,targetsRef,targetDocuments,active,loading,editEpoch,profileEpoch,historyClock,historySnapshot,setError,setStatus,setOpening,invalidateRender,wbPending,setWbPending,setSampling,samplingRef,sampleEpoch,frame,revision,rendered,maskRef,luminanceRef,colorRef,timer,renderDocument,previewThumbnail,syncProgress}=options;
   const gesture=useRef<DocumentState|undefined>(undefined);
   const globalGesture=useRef<{source:DocumentState;targets:DocumentState[];draft:Adjustments;operationId:string}|undefined>(undefined);
   const [linkedBusy,setLinkedBusy]=useState(false),linkedCancelled=useRef(false);
@@ -129,6 +130,7 @@ export function useEditing(options:Options){
     if(linkedBusy){linkedCancelled.current=true;void window.captraw.cancelSynchronize();return true;}
     const pending=globalGesture.current;if(!pending)return false;
     globalGesture.current=undefined;clearTimeout(timer.current);++editEpoch.current;++revision.current;
+    invalidateRender();
     setDocuments(old=>old.map(document=>document.image.id===pending.source.image.id?copy(pending.source):document));
     return true;
   }
@@ -136,6 +138,7 @@ export function useEditing(options:Options){
     if(cancelGlobal())return true;
     const previous=gesture.current;if(!previous)return false;
     gesture.current=undefined;clearTimeout(timer.current);++editEpoch.current;++revision.current;
+    invalidateRender();
     setDocuments(old=>old.map(document=>document.image.id===previous.image.id?copy(previous):document));
     return true;
   }

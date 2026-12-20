@@ -49,3 +49,9 @@ ONNX Runtime 官方 macOS ARM64 v1.30.0 动态库采用 MIT，并原样携带其
 SAM2 / ORT 源码链接及训练复现限制见 [SEGMENTATION.md](docs/SEGMENTATION.md)。代码、权重和转换产物可本地运行、修改、再分发；这不意味着已验证 checkpoint 的完整训练数据来源或可重训复现。当前用户体验采用 Small，属于已验证可部署的实现选择，不是声称已完成全部模型质量选型或优于其他候选。
 
 0.34 的输入配置文件检查复用 ART DCP 解析器与 Little CMS，未增加 Adobe DNG SDK 依赖。DCP 元数据与独立文件校验补丁不替换原显影算法；用户导入的 DCP / ICC 保存在用户数据目录及其编辑资产中，不随安装包或源码归档分发。`ProfileEmbedPolicy` 仅是资产内声明，不代表完整版权授权。`tests/fixtures/generators/profile-assets.py` 自产 DCP / ICC 测试输入按 CC0 提供。
+
+## 候选 Core/Lib 直接导入的来源记录（2026-12-20）
+
+`lib/` 下 CaptRAW 自有的 ART 派生切片仍按 `GPL-3.0-or-later` 分发，来源固定为 ART `1e0e12c62e4f329d30bb5624d62a23a663ffbe6b`，逐文件来源、原始字节 SHA-256、本地落点与改写摘要记录在 [docs/ART-IMPORTS.json](docs/ART-IMPORTS.json)（规则见 [docs/ART-IMPORTS.md](docs/ART-IMPORTS.md)），当前登记 9 imports / 18 local / 35 upstream（含 `dcp-metadata`、`dcp-tables`、`colortemp`、`dcp-color`、`dcp-apply`、`softlight`、`channel-mixer`、`blackwhite-mixer`、`saturation-vibrance`）。这些切片保留上游原版权与 GPL 声明，是重写后的独立静态库/动态模块；尚未接入可见产品安装包，不等于原生 ART 引擎的品牌或运行时界面已移除。
+
+[docs/DCP-ATTRIBUTION.json](docs/DCP-ATTRIBUTION.json) 是 `lib/tools/dcp_attribution.cpp`（`captraw_dcp_attribution`）对固定 ART `data/dcpprofiles/` 中 160 个 `.dcp` 生成的元数据/哈希清单，仅记录 `ProfileName`、`UniqueCameraModel`、`ProfileCopyright`、`ProfileEmbedPolicy` 等字段，不嵌入 DCP 数据，也不是再分发许可裁定或对 Adobe 数据的替代授权；发布包仍须单独审计 DCP、ICC、字体、模型及闭源依赖的声明与对应源码。以上随附记录不替代各上游 `LICENSE.txt`、原始版权头或最终发布包中的完整许可文本。

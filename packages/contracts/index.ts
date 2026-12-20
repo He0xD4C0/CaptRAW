@@ -329,10 +329,11 @@ export interface LinearPreview {url:string;width:number;height:number;rowBytes:n
 export type ComparisonLayout = 'off'|'left-right'|'top-bottom'|'split-vertical'|'split-horizontal';
 export type ComparisonGeometry = Pick<Adjustments,'rotation'|'flipHorizontal'|'flipVertical'|'fineRotation'|'perspective'|'crop'|'lensCorrections'|'lensProfile'|'lensManualDistortion'>;
 export interface ComparisonSettings {adjustments:Adjustments;artProfile:string;geometry:ComparisonGeometry}
+export interface PreviewTrace {stopWaitMs:number;rtMs:number;floatConvertMs:number;floatWriteMs:number;pngMs:number;histMs:number;totalMs:number}
 export interface PreviewFrame {
   sessionId: string; revision: number; url: string; width: number; height: number;
   fullWidth: number; fullHeight: number; kind: 'fit' | 'detail' | 'before';
-  x?: number; y?: number; elapsedMs: number;
+  x?: number; y?: number; elapsedMs: number; trace?: PreviewTrace;
   histogram?:number[][];curveHistogram?:number[]|null;mask?:MaskPreview|null;luminance?:LuminancePreview|null;linear?:LinearPreview|null;
 }
 export interface ExportResult {source:string;output?:string;error?:string}
@@ -344,7 +345,7 @@ export interface SessionSaveRequest {sessionId:string;documents:ExportDocumentSn
 export interface ExportRequest {document:ExportDocumentSnapshot;format:ExportFormat;colorSpace:OutputColorSpace;options?:ExportOptions}
 export interface BatchExportRequest {documents:ExportDocumentSnapshot[];format:ExportFormat;colorSpace:OutputColorSpace;options?:ExportOptions}
 export interface JobStatus { id: string; state: 'running' | 'done' | 'cancelled' | 'error'; progress: number; message: string; total?:number;results?:ExportResult[] }
-export type EngineEvent = {event:'comparison-preview';frame:PreviewFrame} | {event:'comparison-error';sessionId:string;revision:number;message:string} | {event:'save-progress';message:string} | {event:'object-progress';id:string;message:string} | { event: 'preview'; frame: PreviewFrame } | { event: 'job'; job: JobStatus } | { event: 'error'; message: string } | {event:'synchronize-progress';message:string} | {event:'command';command:'open'|'save'|'close'|'export'|'copy-all'|'copy-selected'|'paste'};
+export type EngineEvent = {event:'comparison-preview';frame:PreviewFrame} | {event:'comparison-error';sessionId:string;revision:number;message:string} | {event:'save-progress';message:string} | {event:'object-progress';id:string;message:string} | { event: 'preview'; frame: PreviewFrame } | { event: 'job'; job: JobStatus } | { event: 'error'; message: string; sessionId?: string; revision?: number } | {event:'synchronize-progress';message:string} | {event:'command';command:'open'|'save'|'close'|'export'|'copy-all'|'copy-selected'|'paste'};
 export interface WhiteBalanceRequest {mode:'camera'|'auto'|'sample'|'preset'|'profile';preset?:string;x?:number;y?:number;size?:number;colorProfile?:ColorProfileSettings}
 export interface WhiteBalanceResult {temperature:number;tint:number;incrementalTemperature?:number;incrementalTint?:number;relativeWBModel?:'art-ctl-v1';wbMode:string;wbMultipliers:number[]|null;wbApproximate:boolean;colorProfile?:ColorProfileSettings}
 export const OUTPUT_COLOR_SPACES={'srgb':'sRGB','adobe-rgb':'Adobe RGB (1998)','prophoto-rgb':'ProPhoto RGB','display-p3':'Display P3','rec2020':'Rec. 2020'} as const;

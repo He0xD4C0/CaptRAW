@@ -41,7 +41,9 @@ try{
   globalThis.__brushTrace=[];globalThis.__brushWindowEvents=[];const watch=w=>{for(const name of ['show','focus'])w.on(name,()=>globalThis.__brushWindowEvents.push(name));};BrowserWindow.getAllWindows().forEach(watch);app.on('browser-window-created',(_,w)=>watch(w));
   for(const channel of ['image:update','brush:prepare','brush:cancel','session:save','image:close','session:forget']){
    const handler=ipcMain._invokeHandlers.get(channel);if(!handler)throw Error('Missing '+channel);ipcMain.removeHandler(channel);ipcMain.handle(channel,async(event,input)=>{
-    const record={channel,input:structuredClone(input)};globalThis.__brushTrace.push(record);record.result=await handler(event,input);record.completed=true;
+    const record={channel,input:structuredClone(input)};globalThis.__brushTrace.push(record);
+    if(channel==='image:update'&&globalThis.__holdFirstUpdate){globalThis.__holdFirstUpdate=false;globalThis.__heldUpdate=record;await new Promise(done=>{globalThis.__releaseUpdate=done;});}
+    record.result=await handler(event,input);record.completed=true;
     if(channel==='brush:prepare'&&globalThis.__holdBrush){globalThis.__holdBrush=false;await new Promise(done=>{globalThis.__releaseBrush=done;});}return record.result;
    });
   }
@@ -72,14 +74,20 @@ try{
  await expect.poll(()=>app.evaluate(()=>!!globalThis.__releaseBrush)).toBe(true);const late=await app.evaluate(()=>globalThis.__brushTrace.filter(t=>t.channel==='brush:prepare'&&t.result).at(-1).result);assert(existsSync(late.coverage.path));
  const before=(await input()).adjustments;await page.keyboard.press('Escape');await expect(page.locator('.mask-gesture-status')).toHaveCount(0);await expect.poll(()=>existsSync(late.coverage.path)).toBe(false);await app.evaluate(()=>{globalThis.__releaseBrush();delete globalThis.__releaseBrush;});await page.waitForTimeout(250);assert.deepEqual((await input()).adjustments,before);checks.push('Escape rejects a late real prepare result and removes its unadopted asset');
  await button('蒙版 M').click();await settle(()=>button('画笔').click());
- // Freeze only the renderer's debounce clock. Real native preparation and UI
- // input continue, so Undo is deterministic before the first update is sent.
- await page.clock.install({time:Date.now()});await page.clock.pauseAt(new Date(Date.now()+100));
- await draw({x:.35,y:.35},{x:.4,y:.4},false);
- await expect.poll(()=>page.locator('.mask-gesture-status').count(),{timeout:60000}).toBe(0);
- const unrendered=await app.evaluate(()=>globalThis.__brushTrace.filter(t=>t.channel==='brush:prepare'&&t.result).at(-1).result);
- assert(await app.evaluate(id=>!globalThis.__brushTrace.some(t=>t.channel==='image:update'&&JSON.stringify(t.input.adjustments).includes(id)),unrendered.id),'First rendered update must not have adopted this stroke yet');
- await page.keyboard.press('Meta+z');await expect.poll(()=>button('重做').isEnabled()).toBe(true);await page.clock.resume();await ready();assert(existsSync(unrendered.coverage.path),'Undo before first render must retain coverage for Redo');
+  // Hold the first stroke update at the IPC boundary so Undo still lands
+  // before its preview can be adopted. The leading scheduler sends immediately;
+  // this deterministic pause replaces the removed 90 ms debounce clock.
+  await app.evaluate(()=>{globalThis.__holdFirstUpdate=true;});
+  await draw({x:.35,y:.35},{x:.4,y:.4},false);
+  await expect.poll(()=>app.evaluate(()=>!!globalThis.__heldUpdate),{timeout:60000}).toBe(true);
+  await expect.poll(()=>page.locator('.mask-gesture-status').count(),{timeout:60000}).toBe(0);
+  const unrendered=await app.evaluate(()=>globalThis.__brushTrace.filter(t=>t.channel==='brush:prepare'&&t.result).at(-1).result);
+  assert(await app.evaluate(id=>JSON.stringify(globalThis.__heldUpdate.input.adjustments).includes(id),unrendered.id),'The leading update must carry the new stroke before Undo');
+  await page.keyboard.press('Meta+z');await expect.poll(()=>button('重做').isEnabled()).toBe(true);
+  const framesBefore=await page.evaluate(()=>window.__brushFrames.filter(f=>f.kind==='fit').length);
+  await app.evaluate(()=>globalThis.__releaseUpdate());
+  await page.waitForFunction(n=>window.__brushFrames.filter(f=>f.kind==='fit').length>=n,framesBefore+2);
+  await ready();assert(existsSync(unrendered.coverage.path),'Undo before the first stroke preview must retain coverage for Redo');
  await settle(()=>button('重做').click());assert.equal(leaf((await input()).adjustments).brush.strokes[0].coverage.sha256,unrendered.coverage.sha256);checks.push('real UI Undo before first render retains its lease and Redo renders it');
  await save();await settle(()=>button('撤销').click());const undone=await save();assert(!leaf(undone.adjustments).brush,'Undo then save removes the new brush field without unknown-field resurrection');checks.push('undo/save removes an owned brush field from previously saved typed RDF');
  // The real export handler has copied its document before opening the dialog.

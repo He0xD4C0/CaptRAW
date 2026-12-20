@@ -1,0 +1,105 @@
+name: Portable kernel
+
+on:
+  push:
+    paths:
+      - 'lib/**'
+      - 'scripts/art-imports.mjs'
+      - 'docs/ART-IMPORTS.json'
+      - 'docs/DCP-ATTRIBUTION.json'
+      - 'tests/unit/art-imports.test.mjs'
+      - 'tests/unit/dcp-attribution.test.mjs'
+      - 'tests/unit/license.test.mjs'
+      - 'tests/unit/art-ui-branding.test.mjs'
+      - 'THIRD_PARTY.md'
+      - 'LICENSE'
+      - 'COPYRIGHT'
+      - 'package.json'
+      - 'apps/desktop/package.json'
+      - 'packages/desktop-core/package.json'
+      - 'packages/contracts/package.json'
+      - 'apps/desktop/**'
+      - '.github/workflows/lib-kernel.yml'
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'scripts/art-imports.mjs'
+      - 'docs/ART-IMPORTS.json'
+      - 'docs/DCP-ATTRIBUTION.json'
+      - 'tests/unit/art-imports.test.mjs'
+      - 'tests/unit/dcp-attribution.test.mjs'
+      - 'tests/unit/license.test.mjs'
+      - 'tests/unit/art-ui-branding.test.mjs'
+      - 'THIRD_PARTY.md'
+      - 'LICENSE'
+      - 'COPYRIGHT'
+      - 'package.json'
+      - 'apps/desktop/package.json'
+      - 'packages/desktop-core/package.json'
+      - 'packages/contracts/package.json'
+      - 'apps/desktop/**'
+      - '.github/workflows/lib-kernel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    name: ${{ matrix.os }} (shared=${{ matrix.shared }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        shared: ["OFF", "ON"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S lib -B build/kernel -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+      - name: Build
+        run: cmake --build build/kernel --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build/kernel -C Release --output-on-failure
+
+  provenance:
+    name: ART import provenance (structural)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+      # This job has no extracted public ART archive, so it checks manifest
+      # schema, fixed pins, local files and provenance headers only. Upstream
+      # SHA-256 verification remains a release check with --upstream-root.
+      - name: Validate ART import manifest
+        run: node scripts/art-imports.mjs validate
+      - name: Provenance and branding guards
+        run: >-
+          node --test
+          tests/unit/art-imports.test.mjs
+          tests/unit/dcp-attribution.test.mjs
+          tests/unit/license.test.mjs
+          tests/unit/art-ui-branding.test.mjs
+
+  sanitizers:
+    name: Ubuntu GCC ASan+UBSan (static)
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with sanitizers
+        run: >-
+          cmake -S lib -B build/lib-sanitize
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DBUILD_SHARED_LIBS=OFF
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+          "-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build/lib-sanitize --parallel
+      - name: Test
+        run: ctest --test-dir build/lib-sanitize --output-on-failure

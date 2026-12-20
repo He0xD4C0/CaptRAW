@@ -25,3 +25,18 @@ test('project and community notices are present',async()=>{
     await assert.doesNotReject(readFile(join(root,path)),path);
   }
 });
+
+test('third-party notice links direct ART import and DCP attribution records',async()=>{
+  const text=await readFile(join(root,'THIRD_PARTY.md'),'utf8');
+  for(const needle of [
+    '[docs/ART-IMPORTS.json](docs/ART-IMPORTS.json)',
+    '[docs/ART-IMPORTS.md](docs/ART-IMPORTS.md)',
+    'saturation-vibrance',
+    '[docs/DCP-ATTRIBUTION.json](docs/DCP-ATTRIBUTION.json)',
+    'lib/tools/dcp_attribution.cpp',
+    '160 个 `.dcp`',
+    '不嵌入 DCP 数据',
+  ]){
+    assert.equal(text.includes(needle),true,`THIRD_PARTY.md missing ${needle}`);
+  }
+});

@@ -1,4 +1,4 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useLayoutEffect,useRef} from 'react';
 import {usePresetPreview} from './usePresetPreview';
 import {SYNC_GROUPS,type RecomputedEdit} from '@captraw/contracts/synchronize';
 import {OUTPUT_COLOR_SPACES,type EngineEvent,type OutputColorSpace} from '@captraw/contracts';
@@ -9,13 +9,41 @@ import {useExport} from './workbench/useExport';
 import {usePersistence} from './workbench/usePersistence';
 import {usePresetSync} from './workbench/usePresetSync';
 import {useRendering} from './workbench/useRendering';
+import {errorGate,frameGate,renderGate} from '../lib/renderGate';
 
 export function useWorkbench(){
   const {documents,setDocuments,docs,activeId,setActiveId,idRef,active,targetsRef,updateDocument,targetDocuments,editEpoch,profileEpoch,historyClock,nextHistorySnapshot:historySnapshot}=useDocumentState();
   const rendering=useRendering(updateDocument,idRef);
-  const {maskId,setMaskPreview,maskRef,colorSampling,setColorSampling,colorRef,luminance,setLuminance,sampling,setSampling,luminanceRef,sampleEpoch,samplingRef,frame,setFrame,detailFrame,setDetailFrame,busy,setBusy,error,setError,status,setStatus,opening,setOpening,wbPending,setWbPending,revision,rendered,loading,timer,renderDocument,previewThumbnail,previewOutput:renderOutputPreview}=rendering;
+  const {maskId,setMaskPreview,maskRef,colorSampling,setColorSampling,colorRef,luminance,setLuminance,sampling,setSampling,luminanceRef,sampleEpoch,samplingRef,frame,setFrame,detailFrame,setDetailFrame,busy,setBusy,error,setError,status,setStatus,opening,setOpening,wbPending,setWbPending,revision,rendered,loading,timer,renderDocument:renderDocumentBase,previewThumbnail,previewOutput:renderOutputPreview}=rendering;
+  // The latest desired snapshot and the signature that owns the current
+  // revision. A frame is allowed to paint only when they still agree; if the
+  // user has edited/undone while it was in flight we release busy without
+  // accepting that older snapshot, so the effect immediately dispatches the
+  // restored/current one.
+  // `dispatchedRender` is the signature of the last dispatched render. It
+  // prevents a duplicate dispatch if a preview event (busy=false) arrives
+  // before the update RPC stores rendered.current, and stops retry loops after
+  // a settled failure until the inputs change.
+  const desiredRender=useRef(''),dispatchedRender=useRef(''),requestSignature=useRef<{revision:number;signature:string}|undefined>(undefined);
+  function invalidateRender(){dispatchedRender.current='';setBusy(false);}
+  function renderSignature(document:DocumentState){
+    return JSON.stringify([idRef.current,document.image.id,document.profileId,document.adjustments,maskRef.current,luminanceRef.current,colorRef.current]);
+  }
+  // Keep the desired snapshot current at layout/commit time, before the
+  // passive effect. A preview event received in that window must compare
+  // against the snapshot the user is about to see, not the previous render.
+  useLayoutEffect(()=>{
+    desiredRender.current=active?JSON.stringify([idRef.current,active.image.id,active.profileId,active.adjustments,maskId,luminance,colorSampling]):'';
+  },[activeId,active?.adjustments,active?.profileId,maskId,luminance,colorSampling]);
+  function renderDocument(document:DocumentState){
+    desiredRender.current=renderSignature(document);
+    const pending=renderDocumentBase(document);
+    requestSignature.current={revision:revision.current,signature:desiredRender.current};
+    dispatchedRender.current=desiredRender.current;
+    return pending;
+  }
   const presetBusy=false,sessionId=useRef(crypto.randomUUID()),syncProgressDispatch=useRef<(message:string)=>void>(()=>{});
-  const editing=useEditing({docs,setDocuments,idRef,targetsRef,targetDocuments,active,loading,editEpoch,profileEpoch,historyClock,historySnapshot,setError,setStatus,setOpening,wbPending,setWbPending,setSampling,samplingRef,sampleEpoch,frame,revision,rendered,maskRef,luminanceRef,colorRef,timer,renderDocument,previewThumbnail,syncProgress:syncProgressDispatch});
+  const editing=useEditing({docs,setDocuments,idRef,targetsRef,targetDocuments,active,loading,editEpoch,profileEpoch,historyClock,historySnapshot,setError,setStatus,setOpening,wbPending,setWbPending,setSampling,samplingRef,sampleEpoch,frame,revision,rendered,maskRef,luminanceRef,colorRef,timer,renderDocument,invalidateRender,previewThumbnail,syncProgress:syncProgressDispatch});
   const {linkedBusy,setLinkedBusy,linkedCancelled,canvasEditing,canvasInProgress,edit,editGlobal,commitGlobal,runPrepared,recomputeEdit,applyCurvePreset,cancelGlobal,cancelEdit,commit,rate,setLabel,beginCanvasEdit,beginMaskEdit,undo,comparisonState,addMask,flush,rotate,reset,whiteBalance,sampleColor,sampleLuminance,resetEditing,clearGesture}=editing;
   const presetPreview=usePresetPreview(active);
   const persistence=usePersistence({docs,setDocuments,idRef,sessionId,targetsRef,targetDocuments,loading,setOpening,setBusy,setError,setStatus,canvasInProgress,commitGlobal,commit,endSession,clearPending:()=>clearTimeout(timer.current)});
@@ -29,6 +57,13 @@ export function useWorkbench(){
   useEffect(()=>{void window.captraw.setDirty(documents.filter(document=>document.dirty||document.image.id===canvasEditing).map(document=>document.image.path));},[documents,canvasEditing]);
   useEffect(() => window.captraw.onEvent((event:EngineEvent) => {
     if(event.event==='preview'&&event.frame.sessionId===idRef.current&&event.frame.revision>=revision.current){
+      const frameDecision=frameGate({request:requestSignature.current,desiredSignature:desiredRender.current,frameRevision:event.frame.revision,frameKind:event.frame.kind});
+      if(frameDecision!=='accept'){
+        // The request settled after the user had already moved on. Do not paint
+        // its pixels; release busy so the effect can send the current snapshot.
+        if(frameDecision==='release')setBusy(false);
+        return;
+      }
       if(event.frame.kind==='detail')setDetailFrame(event.frame);
       else{
         setFrame(event.frame);setDetailFrame(current=>current?.sessionId===event.frame.sessionId&&current.revision===event.frame.revision?current:undefined);setBusy(false);if(event.frame.revision>syncStatusRevision.current)setStatus(`${Math.round(event.frame.elapsedMs)} ms · ${event.frame.linear?.outputProfile?`${OUTPUT_COLOR_SPACES[event.frame.linear.outputProfile]} 目标预览` :event.frame.linear?.colorSpace==='display-p3'?'Display P3 · 浮点 SDR':event.frame.linear?'扩展范围 · 线性 Rec.709':'sRGB'}`);
@@ -43,16 +78,28 @@ export function useWorkbench(){
       if(event.command==='save')void save();
       if(event.command==='open')void window.captraw.chooseFiles().then(openPaths);
     }else if(event.event==='job')setJob(event.job);
-    else if(event.event==='error'){setError(event.message);setBusy(false);}
+    else if(event.event==='error'){
+      const decision=errorGate({attributed:event.sessionId!==undefined||event.revision!==undefined,errorSessionId:event.sessionId,errorRevision:event.revision,activeSessionId:idRef.current,currentRevision:revision.current});
+      if(decision==='ignore')return;
+      setError(event.message);
+      if(decision==='show-release')setBusy(false);
+    }
   }),[]);
   useEffect(()=>{
     if(!active||loading.current)return;
-    clearTimeout(timer.current);
     const alreadyRendered=()=>{const current=rendered.current;return current?.id===active.image.id&&current.revision===revision.current&&current.adjustments===active.adjustments&&current.profileId===active.profileId&&current.maskId===maskRef.current&&current.luminance===luminanceRef.current&&current.colorSampling===colorRef.current;};
-    if(alreadyRendered())return;
-    timer.current=setTimeout(()=>{if(!alreadyRendered())void renderDocument(active).catch(()=>{});},90);
-    return ()=>clearTimeout(timer.current);
-  },[activeId,active?.adjustments,active?.profileId,maskId,luminance,colorSampling,opening]);
+    const signature=JSON.stringify([idRef.current,active.image.id,active.profileId,active.adjustments,maskId,luminance,colorSampling]);
+    desiredRender.current=signature;
+    const decision=renderGate({alreadyRendered:alreadyRendered(),busy,signature,dispatchedSignature:dispatchedRender.current});
+    if(decision==='clear'){dispatchedRender.current='';return;}
+    if(decision==='wait')return;
+    if(decision==='skip')return;
+    dispatchedRender.current=signature;
+    // Leading edge: send when the previous request has settled. While a frame
+    // is in flight, text input only updates `active`; this effect reruns when
+    // busy becomes false and sends the latest snapshot without a trailing timer.
+    void renderDocument(active).catch(()=>{});
+  },[activeId,active?.adjustments,active?.profileId,maskId,luminance,colorSampling,opening,busy]);
 
   async function openPaths(paths:string[]){
     if(!paths.length||loading.current)return;
@@ -87,8 +134,10 @@ export function useWorkbench(){
   }
   async function endSession(){
     clearTimeout(timer.current);++revision.current;resetEditing();
-    await window.captraw.close();await window.captraw.forgetSession(sessionId.current);docs.current=[];setDocuments([]);idRef.current='';setActiveId('');setFrame(undefined);setDetailFrame(undefined);setBusy(false);setSaveOpen(false);sessionId.current=crypto.randomUUID();
-    setStatus('会话已结束 · 原片保持不变');
+    try{
+      await window.captraw.close();await window.captraw.forgetSession(sessionId.current);docs.current=[];setDocuments([]);idRef.current='';setActiveId('');setFrame(undefined);setDetailFrame(undefined);setBusy(false);setSaveOpen(false);sessionId.current=crypto.randomUUID();
+      setStatus('会话已结束 · 原片保持不变');
+    }catch(error){invalidateRender();throw error;}
   }
   async function closeDocument(id:string,saved=false){
     if(loading.current||canvasInProgress())return;
@@ -100,7 +149,7 @@ export function useWorkbench(){
       if(decision==='save'&&!await saveTargets([target.image.path]))return;
     }
     const remaining=docs.current.filter(current=>current.image.path!==target.image.path),index=docs.current.indexOf(target),isActive=idRef.current===target.image.id;
-    if(isActive){clearTimeout(timer.current);clearGesture();++revision.current;loading.current=true;setOpening(true);try{await window.captraw.close();}catch(error){setError(String(error));return;}finally{loading.current=false;setOpening(false);}setFrame(undefined);setDetailFrame(undefined);idRef.current='';setActiveId('');setBusy(false);setError('');}
+    if(isActive){clearTimeout(timer.current);clearGesture();++revision.current;loading.current=true;setOpening(true);try{await window.captraw.close();}catch(error){setError(String(error));invalidateRender();return;}finally{loading.current=false;setOpening(false);}setFrame(undefined);setDetailFrame(undefined);idRef.current='';setActiveId('');invalidateRender();setError('');}
     docs.current=remaining;setDocuments(remaining);
     if(isActive&&remaining.length)await switchDocument(remaining[Math.min(Math.max(0,index),remaining.length-1)].image.id);
     if(!remaining.length){await window.captraw.forgetSession(sessionId.current);sessionId.current=crypto.randomUUID();}

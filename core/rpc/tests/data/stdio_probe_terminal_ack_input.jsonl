@@ -1,0 +1,4 @@
+{"id":"probe-intent-1","method":"render.intent","params":{"sessionId":"probe-session","generation":1,"adjustments":{},"view":{"kind":"fit"},"displayColorSpace":"srgb"}}
+{"id":"probe-ack-1","method":"frame.ack","params":{"leaseId":"lease-1","sessionId":"probe-session","generation":1}}
+{"id":"probe-intent-2","method":"render.intent","params":{"sessionId":"probe-session","generation":2,"adjustments":{},"view":{"kind":"fit"},"displayColorSpace":"srgb"}}
+{"id":"probe-ack-2","method":"frame.ack","params":{"leaseId":"lease-2","sessionId":"probe-session","generation":2}}

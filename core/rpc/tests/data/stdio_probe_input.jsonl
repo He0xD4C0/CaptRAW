@@ -1,0 +1,2 @@
+{"id":"probe-intent","method":"render.intent","params":{"sessionId":"probe-session","generation":1,"adjustments":{},"view":{"kind":"fit"},"displayColorSpace":"srgb"}}
+{"id":"probe-bad","method":"unknown","params":{}}

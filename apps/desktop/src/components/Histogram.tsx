@@ -16,7 +16,7 @@ export function Histogram({frame,image,disabled=false}:{frame?:PreviewFrame;imag
   })}{hdr&&<path d="M128 0V90" stroke="#ccc" strokeDasharray="2 3" strokeWidth=".6"/>}</svg>{hdr&&<div className="hdr-histogram-domain"><span>SDR</span><span>白点</span><span>+{hdr.headroom} EV</span><small>线性 Rec.709 预览采样 · 裁剪提示针对 SDR</small></div>}<div className="exposure-meta"><span>{image?.iso?`ISO ${image.iso}`:'ISO —'}</span><span>{image?.focalLength?`${Number(image.focalLength.toFixed(1))} 毫米`:'—'}</span><span>{image?.aperture?`f/${Number(image.aperture.toFixed(1))}`:'—'}</span><span>{image?.shutter?(image.shutter<1?`1/${Math.round(1/image.shutter)} 秒`:`${Number(image.shutter.toFixed(2))} 秒`):'—'}</span></div></div>;
 }
 
-// Native ART curve-input luminance, already logarithmically scaled by the engine.
+// Native engine curve-input luminance, already logarithmically scaled by the engine.
 export function CurveHistogram({bins}:{bins?:number[]|null}){
   if(!bins?.length)return null;
   const peak=Math.max(1,...bins),path=bins.map((v,i)=>`${i?'L':'M'}${i/(bins.length-1)*256},${256-v/peak*240}`).join(' ');
