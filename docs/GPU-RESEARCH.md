@@ -273,3 +273,21 @@
 - **Round44 基准/门槛实测（2026-12-20）**：pilot 新增 `--elements N`（1..16,777,216）、`--iterations N`（1..200）、`--require-threshold`（至少 20 样本，P50 与 P95 加速比均 ≥1.5×，否则退出 8）。计时为 pilot harness：GPU 端到端样本覆盖 `vkResetFences`→相干映射内存上传→`vkQueueSubmit`→`vkWaitForFences` 完成（校验在计时外），CPU 为连续数组逐 float 乘法循环（输出计时后回读校验，编译器可向量化）；这不等价产品完整色彩链或真实帧端到端，也不能用作 `auto` 切换证据。WSL GCC 15 lavapipe（临时官方头，构建 0 warnings）复测：功能默认 4096 floats 1 样本 PASS/0 mismatch；`--iterations 19 --require-threshold` 与 `--elements 0` 退出 2。
 - 基准运行 1,048,576 floats、21 样本、`--require-threshold`：文本档 CPU P50 `0.455698 ms` / P95 `0.759135 ms`，GPU P50 `0.763886 ms` / P95 `1.03839 ms`，speedupP50 `0.596552` / speedupP95 `0.731069`，`thresholdPassed=false`、退出 **8**；紧随 JSON 档 CPU P50 `0.406838 ms` / P95 `0.509756 ms`，GPU P50 `0.752721 ms` / P95 `0.7942 ms`，speedupP50 `0.54049` / speedupP95 `0.641848`，0 mismatch、退出 **8**。软件 lavapipe 上 P50/P95 都未达 1.5×（实际低于 1×），门槛拒绝符合预期；两次样本有波动，不把该数据当硬件基准或稳定性能结论。真实硬件 GPU、硬件门槛、生产后端工程与故障/内存验收仍 pending。
 - **Round67 Windows Vulkan 可用性复查（2026-12-20）**：重建并运行 `captraw_vulkan_caps_probe.exe`（MSVC 14.44，0 warnings）仍退出 **3**：`vulkan-1.dll` 未找到。同期资源探针 DXGI 可枚举 `NVIDIA GeForce GTX 1070`（vendor 4318/device 7041，详见 Round62 记录），但该适配器在当前环境未暴露 Vulkan loader，因此仍不能进行 Windows 硬件 Vulkan compute/性能门槛验证；无新增着色器、驱动或硬件性能结论。
+
+
+## 6. 2026-12-20 本机 GTX 1070 硬件实测（Round98）
+
+- 驱动包 `C:/Windows/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_58519edca6172ba9` 自带 `vulkan-1-x64.dll`、`nv-vk64.json` 与 `vulkaninfo-x64.exe`，但系统目录/注册表未注册；无需安装 SDK 即可用**进程级显式 loader + ICD**验证。
+- `captraw_vulkan_caps_probe --require-hardware --json --loader <DriverStore>/vulkan-1-x64.dll`（环境 `VK_DRIVER_FILES=<DriverStore>/nv-vk64.json`）：rc0，`present=true`，physicalDeviceCount=1，`NVIDIA GeForce GTX 1070`，DiscreteGpu，software=false，hardwareEligible=true，device API **1.4.312**，vendor 4318/device 7041，含 compute queue family，显存堆 **8,458,862,592** bytes。
+- 临时取固定官方 Khronos Vulkan-Headers `v1.4.341`（归档 SHA256 `8876aad926b2e72bdefddc34885472d5332e2d20aa3ed57313466f0bc982cf3f`）编译 `captraw_vulkan_exposure_pilot`；修复 Windows min/max 宏冲突（`(std::max)`）并新增显式 `--loader`、`--stages N`（单次上传/提交内连续 N 次 compute dispatch、阶段间 compute barrier、一次读回；CPU 同 float 顺序重复 N 次）。
+- 真实硬件 Vulkan 结果（1,048,576 floats，factor 0.75，21 samples，`--require-threshold`，InnoDB 驱动包 loader/ICD 环境）：
+
+| stages | mismatches / maxAbsError | CPU P50/P95 ms | GPU P50/P95 ms | speedup P50/P95 | threshold |
+|---:|---|---:|---:|---:|---|
+| 1 | 0 / 0 | 0.5185 / 0.6319 | 0.8305 / 0.9434 | 0.6243× / 0.6698× | 失败 exit8 |
+| 4 | 0 / 0 | 0.7514 / 1.0413 | 1.9883 / 2.5626 | 0.3779× / 0.4063× | 失败 exit8 |
+| 8 | 0 / 0 | 0.9392 / 1.1081 | 3.5143 / 3.6774 | 0.2673× / 0.3013× | 失败 exit8 |
+| 16 | 0 / 0 | 1.7644 / 2.6327 | 6.7607 / 7.6746 | 0.2610× / 0.3430× | 失败 exit8 |
+
+- 首次单阶段独立运行（相同 1M/21）GPU P50/P95 0.858/1.093ms、CPU 0.458/0.581ms、speedup 0.534×/0.531×、exit8；不同次运行波动但结论一致。4096/5 功能样本 0 mismatch。
+- 结论：**硬件 Vulkan 路径已真实打通且像素完全一致**，但简单曝光/乘法是带宽与提交开销主导演算，在当前 host-coherent 单 buffer pilot 上未达到 1.5×；多 stages 在旧卡上反而更低。不得将此路径启用默认 GPU。下一步如需真实加速，应针对算术更重的真实算子（曲线/查表/饱和度/滤波）与 device-local staging/批处理测量，或实现 D3D11 compute 后备；本轮没有生产 GPU 后端、没有硬件达标门槛。临时下载/Headers/构建/驱动 DLL 副本均已删除，驱动 DLL 未进仓库。

@@ -228,3 +228,9 @@ CaptRAW/                      # Shell 仓库（根）
 - **安装/打包**：`package.json:64-92` 只配置 mac arm64（asar、extraResources、dmg）；`main.ts:254-262,305-307` 的 packaged/dev 两套路径与许可文件位置随 `app/` 改名和 Core/Libs 产物名变化；Windows `.exe` 命名只在 `packages/desktop-core/src/engine/runtime.ts:4-6` 体现，原生构建尚无 Windows 产物，不能据此宣称支持。
 - **未决（需 lead/评审拍板）**：① segmentation provider 是否现在归 Libs，还是先留 Core legacy（建议 Libs，Core 调度）；② `output-metadata.cc` 与 `hdr-avif.cc` 中元数据/编码的切分点；③ `float-preview.cc` 的写文件部分归 Core 帧存储还是 Libs 编码；④ XMP SDK 放 Core 还是作为 Libs 元数据 provider（本文建议 Core）；⑤ `packages/contracts` 生成物是随 Core 发布 npm 包还是根脚本生成；⑥ 开发态默认本地构建还是预编译，以及 dirty 工作树与 lock 的关系；⑦ 旧 native/`captraw-art-reference` 的退场时点与冻结回归基线（不再迁入新仓或混链）；⑧ Windows 上的 `sandbox-exec` 替代、CMake preset 与签名/公证方案。
 - **文档漂移**：除 `docs/SEGMENTATION.md:107` 的失效路径外，`native/README.md:29-40` 记录的是上一轮 `native/` 重排映射；拆仓后应以各仓 README/本文为准，历史 `docs/ACCEPTANCE.md` 不改写。
+
+
+## Round98 实际执行记录（2026-12-20）
+
+- 已创建并推送公开库 `https://github.com/He0xD4C0/captraw-core.git` 与 `https://github.com/He0xD4C0/captraw-libs.git`；父仓分支 `feat/kernel-rpc-gpu-legacy` 的重命名基线 `8c31f7d` 覆盖 215 文件，随后子模块提交 `ea64e6f`。.gitmodules 指向上述 URL/branch main，挂载路径仍为 `core/`、`lib/`，保留原仓构建路径。
+- Core 独立库附加 GPL/COPYRIGHT/STANDALONE；Libs 独立库附加 GPL/THIRD_PARTY、docs 来源快照、scripts/art-imports.mjs 并将 manifest localPaths 归一为库根相对（独立校验9/18/35通过）。尚未将 core-rpc.yml/lib-kernel.yml 迁入新库、未写入正式 captraw.lock.json、未做干净递归 clone/新库 Actions 实跑，因此 wp1 仍非完整验收。

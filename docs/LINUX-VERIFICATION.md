@@ -205,3 +205,10 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
   实际运行；Ubuntu-latest runner 资源和共享库配置与本地 WSL 不完全等同。
 - 未验证：Linux ASan 共享库、真实 160 DCP 扫描、macOS、Linux Electron/桌面打包、Linux GPU、
   原生 Core 渲染器或真实 RAW 管线。
+
+
+### Round98 Windows 仓库拆分与 GTX 1070 Vulkan 硬件实测（2026-12-20）
+
+- 解除限制后已 `git fetch` 同步、新建并推送 `feat/kernel-rpc-gpu-legacy`：提交 `8c31f7d`（215 文件，核心/库/协议/测试/文档），随后以 `git subtree split` 保留 core/lib 历史推送至公开 `He0xD4C0/captraw-core`（`c9121fc` + `3acf256` 加入 LICENSE/COPYRIGHT/STANDALONE）与 `He0xD4C0/captraw-libs`（`2bcd650` + `ad2fdf1` 加入 GPL/THIRD_PARTY/来源清单与校验器，独立 manifest 9/18/35 校验通过）。父仓提交 `ea64e6f` 将 `core/`、`lib/` 替换为子模块并推送；当前分支 pin core `3acf256`、lib `51aad?`→见最新 `git submodule status`。首次父仓/新库 commit 已实际推送，无 force；新库 CI 迁移与 captraw.lock 真实锁/干净递归 clone 仍未完成。
+- 硬件 Vulkan 实测：驱动包未注册 `vulkan-1-x64.dll`/`nv-vk64.json`，用进程级 `--loader` 与 `VK_DRIVER_FILES` 加载；caps probe `--require-hardware --json` rc0 得 GTX1070、hardwareEligible=true、software=false、API1.4.312、compute queues、显存堆 8,458,862,592 bytes。
+- pilot 用临时官方 Vulkan-Headers v1.4.341（SHA `8876aad…cf3f`）MSVC 编译，修 min/max 宏；新增显式 `--loader`/`--stages` 后真实硬件 1M/21：0 mismatch，单阶段 speedup P50/P95 约0.534×/0.531×；stages 1/4/8/16 结果均 <1×、exit8（详见 GPU-RESEARCH §6）。Lib 修改已提交推送 `fee4f71` 并更新父仓 pin；临时归档/头/构建/DLL副本清理。真实硬件像素正确，但性能门槛未通过，故 wp5 未完成/未启默认 GPU。
