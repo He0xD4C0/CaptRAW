@@ -234,3 +234,9 @@ CaptRAW/                      # Shell 仓库（根）
 
 - 已创建并推送公开库 `https://github.com/He0xD4C0/captraw-core.git` 与 `https://github.com/He0xD4C0/captraw-libs.git`；父仓分支 `feat/kernel-rpc-gpu-legacy` 的重命名基线 `8c31f7d` 覆盖 215 文件，随后子模块提交 `ea64e6f`。.gitmodules 指向上述 URL/branch main，挂载路径仍为 `core/`、`lib/`，保留原仓构建路径。
 - Core 独立库附加 GPL/COPYRIGHT/STANDALONE；Libs 独立库附加 GPL/THIRD_PARTY、docs 来源快照、scripts/art-imports.mjs 并将 manifest localPaths 归一为库根相对（独立校验9/18/35通过）。尚未将 core-rpc.yml/lib-kernel.yml 迁入新库、未写入正式 captraw.lock.json、未做干净递归 clone/新库 Actions 实跑，因此 wp1 仍非完整验收。
+
+
+### Round99 拆分收尾进展
+
+- 新库 CI 已写入并推送：captraw-core `.github/workflows/ci.yml`（Windows/Ubuntu CTest + Ubuntu GCC ASan+UBSan）；captraw-libs `.github/workflows/ci.yml`（Windows/Ubuntu shared OFF/ON CTest + Ubuntu GCC ASan+UBSan + provenance manifest 结构校验）。父仓 pin 更新为 core `2647c6a`、lib `14ebdbe` 并推送 `feat/kernel-rpc-gpu-legacy`。
+- 以 `git clone --recurse-submodules --branch feat/kernel-rpc-gpu-legacy --single-branch` 到临时目录验证成功：两个子模块 pin 一致、core 70 文件/lib 83 文件、clone 工作树干净；临时 clone 已删。GHA 新库 workflows 仍未远端运行；正式 captraw.lock.json、fetch:native 与父仓整体构建验收仍未做。
