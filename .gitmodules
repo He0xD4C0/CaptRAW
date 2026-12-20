@@ -1,0 +1,8 @@
+[submodule "core"]
+	path = core
+	url = https://github.com/He0xD4C0/captraw-core.git
+	branch = main
+[submodule "lib"]
+	path = lib
+	url = https://github.com/He0xD4C0/captraw-libs.git
+	branch = main
