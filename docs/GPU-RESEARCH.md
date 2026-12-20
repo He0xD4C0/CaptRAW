@@ -280,7 +280,7 @@
 - 驱动包 `C:/Windows/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_58519edca6172ba9` 自带 `vulkan-1-x64.dll`、`nv-vk64.json` 与 `vulkaninfo-x64.exe`，但系统目录/注册表未注册；无需安装 SDK 即可用**进程级显式 loader + ICD**验证。
 - `captraw_vulkan_caps_probe --require-hardware --json --loader <DriverStore>/vulkan-1-x64.dll`（环境 `VK_DRIVER_FILES=<DriverStore>/nv-vk64.json`）：rc0，`present=true`，physicalDeviceCount=1，`NVIDIA GeForce GTX 1070`，DiscreteGpu，software=false，hardwareEligible=true，device API **1.4.312**，vendor 4318/device 7041，含 compute queue family，显存堆 **8,458,862,592** bytes。
 - 临时取固定官方 Khronos Vulkan-Headers `v1.4.341`（归档 SHA256 `8876aad926b2e72bdefddc34885472d5332e2d20aa3ed57313466f0bc982cf3f`）编译 `captraw_vulkan_exposure_pilot`；修复 Windows min/max 宏冲突（`(std::max)`）并新增显式 `--loader`、`--stages N`（单次上传/提交内连续 N 次 compute dispatch、阶段间 compute barrier、一次读回；CPU 同 float 顺序重复 N 次）。
-- 真实硬件 Vulkan 结果（1,048,576 floats，factor 0.75，21 samples，`--require-threshold`，InnoDB 驱动包 loader/ICD 环境）：
+- 真实硬件 Vulkan 结果（1,048,576 floats，factor 0.75，21 samples，`--require-threshold`，NVIDIA 驱动包 loader/ICD 环境）：
 
 | stages | mismatches / maxAbsError | CPU P50/P95 ms | GPU P50/P95 ms | speedup P50/P95 | threshold |
 |---:|---|---:|---:|---:|---|
