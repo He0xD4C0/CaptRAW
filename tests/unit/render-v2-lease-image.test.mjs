@@ -62,8 +62,8 @@ test('display-p3 half float little-endian bits decode to typed values', () => {
   assert.equal(Object.is(decoded.data[7], -0), true);
 });
 
-test('float rejects rec709-linear/srgb and validates framing', () => {
-  for (const colorSpace of ['rec709-linear', 'srgb']) {
+test('float rejects srgb and validates framing', () => {
+  for (const colorSpace of ['srgb']) {
     assert.throws(() => decodeRenderV2Lease(half({colorSpace}), new Uint8Array(16)), /color conversion/);
   }
   assert.throws(() => decodeRenderV2Lease(half({rowBytes: 15}), new Uint8Array(16)), /rowBytes/);
@@ -92,6 +92,25 @@ test('display-p3-linear encodes RGB with sRGB transfer, keeping alpha/non-finite
     if (Number.isNaN(expected[i])) assert.equal(Number.isNaN(decoded.data[i]), true);
     else assert.equal(decoded.data[i], expected[i], `channel ${i}`);
   }
+});
+
+test('rec709-linear converts primaries to Display-P3 before transfer', () => {
+  const values = new Float16Array([
+    1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0.5, 0.25, 0.125, 1,
+  ]);
+  const bytes = new Uint8Array(values.length * 2);
+  const view = new DataView(bytes.buffer);
+  new Uint16Array(values.buffer).forEach((bits, index) => view.setUint16(index * 2, bits, true));
+  const decoded = decodeRenderV2Lease(half({width: 4, height: 1, rowBytes: 32,
+    colorSpace: 'rec709-linear'}), bytes);
+  assert.equal(decoded.colorSpace, 'display-p3');
+  const expected = new Float16Array([
+    0.9174875573251657, 0.20028680774084695, 0.1385605912111142, 1,
+    0.45840159019103005, 0.9852645833250543, 0.2982947078334584, 1,
+    0, 0, 0.9595880266758098, 1,
+    0.7053294763691517, 0.5452100727743595, 0.4106509430336216, 1,
+  ]);
+  assert.deepEqual(Array.from(decoded.data), Array.from(expected));
 });
 
 test('float decode preserves non-finite half values without clamping', () => {

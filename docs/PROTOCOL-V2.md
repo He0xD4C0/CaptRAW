@@ -472,3 +472,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 此前float16仅接受display-p3并拒绝linear；现`display-p3-linear`租约解码到显示用display-p3：仅在RGB通道应用Display-P3/sRGB分段OETF（|x|≤0.0031308线性段12.92x，大于段sign(x)*(1.055*|x|^(1/2.4)-0.055)），alpha不转换，NaN/Inf/负值扩展符号保留，输出仍Float16Array；`rec709-linear`需色域矩阵仍拒绝、srgb非法组合仍拒绝。
 - 单测覆盖拒绝/线性分段/幂次段/负值/超1 HDR/NaN/alpha；lease-image源10/10、typecheck5/5、build:ui、unit **311(293pass/0fail/18skip)**。真实Electron canvas脚本新增display-p3-linear opaque像素`[.5,-.5,.001,1,2,.25,-.001,1]`presenter→真实P3 float16 context，读回`[.7353515625,-.7353515625,.01292419,1,1.353515625,.537109375,-.01292419,1]`符合half舍入，linear ok=true与RGBA8/P3直接路径同过exit0。rec709仍无转换/真实engine/产品UI按钮。
+
+
+### rec709-linear Float16→Display-P3矩阵转换（新 Goal Round51）
+
+- 接受rec709-linear：依据CSS Color 4 D65线性sRGB/Rec709→XYZ与XYZ→Display-P3矩阵组合，先线性RGB转Display-P3线性RGB，再应用共用OETF到RGB；alpha保持，不得把linear直接当P3 primaries显示。srgb Float16仍拒绝。矩阵系数与期望单测硬编码，含纯R/G/B与混合(0.5,0.25,0.125)半浮点期望；未做ICC/负超范围裁剪或真实engine profile。
+- lease-image源11/11；typecheck5/5、build:ui、unit **312(294pass/0fail/18skip)**。真实Electron Canvas脚本新增rec709-linear 4×1：读回R≈[0.91748,0.20032,0.13855]、G≈[0.45850,0.98535,0.29834]、B[0,0,0.95947]、混合≈[0.70557,0.54541,0.41064]，alpha1，rec709 ok=true exit0；RGBA8/display-p3/display-p3-linear回归通过。仍fake API/fetch非真实engine/React按钮，未承诺ICC精确匹配。

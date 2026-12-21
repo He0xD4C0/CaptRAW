@@ -561,3 +561,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round50远端：run `50756865557` 三jobs success；Windows runner真实Canvas脚本linear ok=true，读回0.7353515625/-0.7353515625/1.353515625等half值。
+
+
+### 新 Goal Round51：rec709-linear Float16预览转换
+
+- decodeRenderV2Lease完成rec709-linear→P3线性矩阵+OETF；源11/11、unit312(294pass/18skip)、typecheck5/5/build:ui；真实Electron Canvas脚本rec709四组all ok=true/exit0，RGBA8/direct P3/P3-linear/Rec709均通过。

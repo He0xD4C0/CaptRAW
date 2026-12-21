@@ -132,6 +132,29 @@ try{
     const linearOk=linAck&&linAttrs.colorSpace==='display-p3'&&linAttrs.colorType==='float16'&&
       linRead.data.length===8&&linExpected.every((want,i)=>
         Math.abs(linRead.data[i]-want)<=0.001*(1+Math.abs(want)));
+    const recValues=new Float16Array([1,0,0,1,0,1,0,1,0,0,1,1,0.5,0.25,0.125,1]);
+    const recBytes=new Uint8Array(32),recView=new DataView(recBytes.buffer);
+    new Uint16Array(recValues.buffer).forEach((bits,index)=>recView.setUint16(index*2,bits,true));
+    const recLease={...halfLease,leaseId:'lease-rec709',width:4,rowBytes:32,colorSpace:'rec709-linear'};
+    const recBundle={terminal:{leases:[recLease]},result:{},leases:[{lease:recLease,bytes:recBytes}]};
+    const recCanvas=document.createElement('canvas');let recReal=null,recAck=false;
+    const recTarget={
+      get width(){return recCanvas.width;},set width(v){recCanvas.width=v;},
+      get height(){return recCanvas.height;},set height(v){recCanvas.height=v;},
+      getContext(id,settings){recReal=recCanvas.getContext(id,settings);
+        return {putImageData(image,x,y){recReal.putImageData(image,x,y);}};},
+    };
+    await mod.presentRenderV2Frame(recBundle,recTarget,async()=>{recAck=true;});
+    const recAttrs=recReal.getContextAttributes();
+    const recRead=recReal.getImageData(0,0,4,1,{colorSpace:'display-p3',pixelFormat:'rgba-float16'});
+    const recExpected=[
+      0.9174875573251657,0.20028680774084695,0.1385605912111142,1,
+      0.45840159019103005,0.9852645833250543,0.2982947078334584,1,
+      0,0,0.9595880266758098,1,
+      0.7053294763691517,0.5452100727743595,0.4106509430336216,1];
+    const recOk=recAck&&recAttrs.colorSpace==='display-p3'&&recAttrs.colorType==='float16'&&
+      recCanvas.width===4&&recCanvas.height===1&&recRead.data.length===16&&
+      recExpected.every((want,i)=>Math.abs(recRead.data[i]-want)<=0.001*(1+Math.abs(want)));
     client.dispose();
     return {log,ackCount:acks.length,bytesLength:frame.leases[0].bytes.length,
       width:canvas.width,height:canvas.height,exact,readLength:read.data.length,
@@ -141,14 +164,16 @@ try{
         colorSpace:halfAttrs.colorSpace,colorType:halfAttrs.colorType,
         data:Array.from(halfRead.data.slice(0,8)),tag:Object.prototype.toString.call(halfRead.data)},
       linear:{ok:linearOk,ack:linAck,colorSpace:linAttrs.colorSpace,colorType:linAttrs.colorType,
-        data:Array.from(linRead.data.slice(0,8)),expected:linExpected}};
+        data:Array.from(linRead.data.slice(0,8)),expected:linExpected},
+      rec709:{ok:recOk,ack:recAck,colorSpace:recAttrs.colorSpace,colorType:recAttrs.colorType,
+        data:Array.from(recRead.data.slice(0,16)),expected:recExpected}};
   });
   const expected=['submit','fetch:captraw://lease/lease-fit-1','ack:lease-fit-1','put'];
   const ok=JSON.stringify(result.log)===JSON.stringify(expected)&&
     result.ackCount===1&&result.bytesLength===32&&result.width===4&&result.height===2&&
     result.exact===true&&result.readLength===32&&result.decodedEncoding==='rgba8'&&
     result.decodedColorSpace==='srgb'&&result.listenersAfter===0&&result.float.ok===true&&
-    result.linear.ok===true;
+    result.linear.ok===true&&result.rec709.ok===true;
   console.log(JSON.stringify({ok,result},null,2));
   if(ok)code=0;
 }catch(error){

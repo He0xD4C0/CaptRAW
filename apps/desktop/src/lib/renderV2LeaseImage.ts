@@ -2,11 +2,26 @@
 // Copyright (C) 2026 CaptRAW Contributors
 //
 // Decodes verified v2 frame lease bytes into renderer-owned pixel arrays.
-// This layer copies bytes before the caller acknowledges the lease; it does
-// not perform color-space conversion or claim to support formats that the
-// current 2D canvas path cannot display correctly.
+// This layer copies bytes before the caller acknowledges the lease and maps
+// supported linear/half-float formats to the display-p3 canvas representation.
 import type {FrameLeaseV2} from '@captraw/contracts/render-v2';
 import type {RenderV2FrameBundle} from './renderV2FrameClient';
+
+// Rec.709/sRGB linear RGB (D65) to linear Display-P3 RGB, derived from the
+// CSS Color 4 linear sRGB to XYZ and XYZ to Display-P3 matrices.
+const REC709_LINEAR_TO_P3 = [
+  [0.8224619687143624, 0.1775380312856376, 0],
+  [0.03319419885096158, 0.9668058011490382, 0],
+  [0.01708263072112006, 0.07239744066396342, 0.9105199286149168],
+] as const;
+
+function encodeDisplayP3(value: number): number {
+  if (!Number.isFinite(value)) return value;
+  const magnitude = Math.abs(value);
+  return magnitude <= 0.0031308
+    ? 12.92 * value
+    : Math.sign(value) * (1.055 * Math.pow(magnitude, 1 / 2.4) - 0.055);
+}
 
 export interface DecodedRenderV2Rgba8 {
   readonly encoding: 'rgba8';
@@ -64,7 +79,7 @@ export function decodeRenderV2Lease(
     return {encoding: 'rgba8', colorSpace: 'srgb', width, height, data};
   }
   if (lease.encoding === 'rgba16float-le') {
-    if (lease.colorSpace !== 'display-p3' && lease.colorSpace !== 'display-p3-linear') {
+    if (lease.colorSpace === 'srgb') {
       throw new TypeError(`${String(lease.colorSpace)} requires linear color conversion before display`);
     }
     if (rowBytes !== width * 8) throw new RangeError('rgba16float-le rowBytes must equal width * 8');
@@ -79,14 +94,18 @@ export function decodeRenderV2Lease(
     }
     const data = new Float16Array(buffer);
     if (lease.colorSpace === 'display-p3-linear') {
-      for (let i = 0; i < data.length; i++) {
-        if (i % 4 === 3) continue;
-        const value = data[i]!;
-        if (!Number.isFinite(value)) continue;
-        const magnitude = Math.abs(value);
-        data[i] = magnitude <= 0.0031308
-          ? 12.92 * value
-          : Math.sign(value) * (1.055 * Math.pow(magnitude, 1 / 2.4) - 0.055);
+      for (let i = 0; i < data.length; i++)
+        if (i % 4 !== 3) data[i] = encodeDisplayP3(data[i]!);
+    } else if (lease.colorSpace === 'rec709-linear') {
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+        data[i] = encodeDisplayP3(
+          REC709_LINEAR_TO_P3[0][0] * r + REC709_LINEAR_TO_P3[0][1] * g);
+        data[i + 1] = encodeDisplayP3(
+          REC709_LINEAR_TO_P3[1][0] * r + REC709_LINEAR_TO_P3[1][1] * g);
+        data[i + 2] = encodeDisplayP3(
+          REC709_LINEAR_TO_P3[2][0] * r + REC709_LINEAR_TO_P3[2][1] * g +
+          REC709_LINEAR_TO_P3[2][2] * b);
       }
     }
     return {encoding: 'rgba16float-le', colorSpace: 'display-p3', width, height, data};
