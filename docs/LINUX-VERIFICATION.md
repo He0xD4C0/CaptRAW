@@ -256,3 +256,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round 8：D3D11 provider 非 Windows stub
 
 - 新增仅在非WIN32构建的 `captraw_d3d11_saturation_stub_smoke` 并注册CTest：验证静态库在Linux编译、InvalidArgument/预取消Cancelled/合法请求UnsupportedPlatform且不写输出。WSL GCC15 Release构建0 warnings、Lib CTest **19/19**（新增stub smoke无CAPTRAW_CHECK，总checks仍77,719）。未影响Windows硬件provider；生产后端/DSO仍未做。
+
+
+### Goal Round 9：D3D11 provider 边界语义修复
+
+- 与CPU sat::apply对齐：RGB非有限输入在设备/分配前拒绝InvalidArgument不写输出；全零settings在finite检查后memcpy位精确恒等（此前GPU会错误施加噪声floor）。扩展硬件provider smoke覆盖Inf拒绝、负/极小/alpha身份；MSVC0 warnings、CTest1/1通过、4097正常bad=0。Linux stub语义未回退（合法非零Unsupported）。
