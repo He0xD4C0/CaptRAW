@@ -316,3 +316,8 @@
 
 - module loader新增可选 `captraw_module_shutdown_v1`：`captraw_module_unload` 在FreeLibrary/dlclose前调用；旧模块无符号兼容。D3D11 DSO导出shutdown，锁内释放Session与heap SharedGpu，解决Round28记录的每load/unload保留设备问题。模块smoke完成两次load/execute/unload（起新Session）**1591 checks/0fail**。
 - Windows默认18/18、ON22/22（含4硬件门）、WSL19/19，全部0 warnings；ON曾因外部进程占用GPU97%使性能门失败（0mismatch），GPU恢复0%后重跑22/22通过。未放宽1.5×门槛。DSO仍单算子opt-in，未做Shell/多算子链/跨硬件总验收。
+
+
+## 11. 自定义亮度行完整对齐（Round30）
+
+- `captraw::d3d11::saturationSessionRow` 与 `captraw_d3d11` shader支持显式有限luminanceRow[3]（constant buffer32B）；8字节参数/旧API仍默认sRGB行。D3D11饱和度DSO的20字节参数现支持任意有限行，与CPU `sat::apply`同式；非有限行仍拒绝且不写输出。provider smoke覆盖 {0,1,0}/sat-100灰度与NaN行拒绝；模块smoke逐像素对照CPU自定义行，通过 **1966 checks/0fail**。Windows ON全量22/22、0warnings；WSL19/19、0warnings；显式CHECK总79,685。仍单算子opt-in DSO，无默认启用/多算子链/Shell/跨硬件产品验收。

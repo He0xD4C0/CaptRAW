@@ -282,3 +282,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Round29：可选模块 shutdown 钩子与D3D11重载
 
 - module_loader新增可选 `captraw_module_shutdown_v1`，unload在原生卸载前调用，旧模块无钩子兼容。D3D11模块导出shutdown，锁内销毁Session/SharedGpu；smoke加载→执行→卸载→重载→执行→卸载通过1591 checks/0fail。Win默认18/18、ON22/22、WSL19/19均0warnings；外部GPU97%占用时性能门瞬时失败、恢复到0%重跑22/22通过，门槛未放宽。CHECK总79,310。
+
+
+### Round30：D3D11 自定义亮度行与全量回归
+
+- SessionRow API/32B cbuffer支持任意有限luminance row；20B模块参数不再仅限默认sRGB行，与CPU `sat::apply`自定义行一致；非有限行/参数拒绝不写输出。Provider smoke扩充行灰度/NaN行；模块smoke通过1966 checks/0fail（+375）。MSVC ON全套22/22 0warnings、WSL GCC 19/19 0warnings；显式CHECK总79,685。仍opt-in单算子DSO，Shell/多算子链/默认启用/最终验收未做。
