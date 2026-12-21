@@ -457,3 +457,8 @@
 ## 37. GPU空闲时全量27项复测（新 Goal Round58）
 
 - 查询nvidia-smi GPU利用率0%、1636MiB占用后重跑Windows MSVC ON全量：**27/27、0warnings**。空闲时三道链门槛均显著高于早期共享争用数据：sat→exposure GPU P50 7.8601/7.7476/7.6962ms，speedup P50 3.9312×/3.9967×/4.0197×、P95 3.8790×/3.8043×/3.8605×；sat→chmixer GPU P50 7.8235/7.6630/7.6335ms，speedup P50 4.1894×/4.2829×/4.3270×、P95 4.0447×/4.0706×/4.1212×；三链GPU P50 8.0526/7.9351/7.8114ms，speedup P50 4.3623×/4.4154×/4.4823×、P95 4.0298×/3.7778×/4.2521×。所有轮0mismatch、maxAbs分别0.046875/0.01171875/0.0234375、thresholdPassed=true。未改变算法/门槛；GPU共享负载会影响绝对值但本次仍满足1.5×。
+
+
+## 38. exposure DSO 重叠/逐行取消覆盖（新 Goal Round60）
+
+- exposure D3D11 module smoke增至2342checks/0fail/0warnings：input/output不共享同data但重叠→InvalidArgument且buffer不变；第二行取消→Cancelled不提交输出。JSON线协议取消仍任务协作式；总显式CHECK82,164。仅测试覆盖未改算法。

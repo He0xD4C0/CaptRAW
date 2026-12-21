@@ -624,3 +624,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round59：Rec709非有限/HDR/负值边界单测
 
 - lease-image新增NaN/+Inf/负值/HDR测试；源lease+frame-client23/23通过（仅Node源测试；无新依赖安装）。
+
+
+### 新 Goal Round60：exposure DSO重叠/逐行取消
+
+- smoke2338→2342checks/0fail 0warnings；重叠拒绝不改写+第2行取消sentinel；总CHECK82,164。
