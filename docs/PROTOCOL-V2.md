@@ -448,3 +448,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 新增`RenderV2Preview.tsx`并挂载App stage（Viewport之后），仅当preload `captrawV2.status().available` 时显示按钮/状态/报警/canvas；默认v1且未配置v2时返回null不改Viewport。点击前需当前文档、未busy；每会话单调递增generation（Date.now与上次+1最大），提交intent `{view:{kind:'fit'},displayColorSpace:'srgb',adjustments}`；view组件通过RenderV2FrameClient订阅、读取字节，用presentRenderV2Frame选base lease→decode→createRenderV2ImageData→取2D context→客户端acknowledge成功→才canvas resize/putImageData；失败未ack时组件尝试清理ack并清空canvas；dispose/会话切换递增请求代号、dispose client、清状态。
 - `presentRenderV2Frame`纯函数测试验证ack→put顺序、ack失败不绘制不改canvas尺寸、无base/无context/解码失败在ack前拒绝由调用者清理；lease-image源测试8/8。真实typecheck5/5、build:ui成功、unit307(289pass/0fail/18skip)。App/styles既有v1路径未改逻辑；尚未启动Electron GUI做可见性/可访问性/截图/用户操作E2E，未验证真实浏览器Float16 ImageData或真实产品v2像素。
+
+
+### 无文档时始终挂载预览面板与 Electron 启动检查（新 Goal Round17）
+
+- App改为无条件挂载RenderV2Preview（此前仅active文档时挂载）；组件仍只在captrawV2.status().available为true时渲染，无active文档时“生成 v2 预览”按钮disabled，无session/adjustments时不提交intent；填充当前文档时沿用原行为。生产renderer bundle确认包含Render v2 预览/生成 v2 预览及样式。
+- 真实类型检查/build:ui/全量unit307(289pass/0fail/18skip)通过。尝试以仓库electron-background helper启动隐藏Electron欢迎页并配置fake v2 engine，但Playwright报`Process failed to launch!`且无stderr诊断；直接运行安装的electron.exe --version返回v24.22.0（与锁文件electron45.0.0不一致）。因此不声称任何GUI可见/可访问性树/截图/用户操作E2E结果；无代码绕过/无跳过验证谎报。清理node_modules、dist、.turbo、临时tool与日志。

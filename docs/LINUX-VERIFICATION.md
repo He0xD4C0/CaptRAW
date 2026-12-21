@@ -379,3 +379,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round16：renderer RenderV2Preview UI
 
 - 新增opt-in RenderV2Preview挂载App，status.available才显示；生成按钮走FrameClient→presentRenderV2Frame（decode→ImageData→ack→canvas put）。lease-image测试8/8、真typecheck5/5、build:ui、unit307(289pass/18skip)。未Electron实机/GUI视觉/E2E及真实Core像素。
+
+
+### 新 Goal Round17：无文档挂载面板；Electron启动阻塞记录
+
+- RenderV2Preview无条件挂载，无active文档按钮disabled；生产bundle含面板文案，真typecheck/build/unit307(289pass/18skip)。隐藏Electron启动尝试失败：electron.exe报告v24.22.0与锁定45不一致，Playwright Process failed to launch无诊断；未获得GUI验收证据，清理产物。
