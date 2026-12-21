@@ -62,8 +62,8 @@ test('display-p3 half float little-endian bits decode to typed values', () => {
   assert.equal(Object.is(decoded.data[7], -0), true);
 });
 
-test('float rejects linear color spaces until conversion exists and validates framing', () => {
-  for (const colorSpace of ['display-p3-linear', 'rec709-linear', 'srgb']) {
+test('float rejects rec709-linear/srgb and validates framing', () => {
+  for (const colorSpace of ['rec709-linear', 'srgb']) {
     assert.throws(() => decodeRenderV2Lease(half({colorSpace}), new Uint8Array(16)), /color conversion/);
   }
   assert.throws(() => decodeRenderV2Lease(half({rowBytes: 15}), new Uint8Array(16)), /rowBytes/);
@@ -72,6 +72,26 @@ test('float rejects linear color spaces until conversion exists and validates fr
   assert.throws(() => decodeRenderV2Lease(
     half({width: Number.MAX_SAFE_INTEGER, height: 2, rowBytes: 8}), new Uint8Array(0)),
   /exceeds safe integer/);
+});
+
+test('display-p3-linear encodes RGB with sRGB transfer, keeping alpha/non-finite', () => {
+  const values = new Float16Array([0.5, -0.5, 0.001, 1, 2, NaN, -0.001, 0]);
+  const bytes = new Uint8Array(values.length * 2);
+  const view = new DataView(bytes.buffer);
+  new Uint16Array(values.buffer).forEach((bits, index) => view.setUint16(index * 2, bits, true));
+  const decoded = decodeRenderV2Lease(half({colorSpace: 'display-p3-linear'}), bytes);
+  assert.equal(decoded.colorSpace, 'display-p3');
+  const encode = value => Math.abs(value) <= 0.0031308
+    ? 12.92 * value
+    : Math.sign(value) * (1.055 * Math.pow(Math.abs(value), 1 / 2.4) - 0.055);
+  const expected = new Float16Array([
+    encode(values[0]), encode(values[1]), encode(values[2]), values[3],
+    encode(values[4]), values[5], encode(values[6]), 0,
+  ]);
+  for (let i = 0; i < expected.length; i++) {
+    if (Number.isNaN(expected[i])) assert.equal(Number.isNaN(decoded.data[i]), true);
+    else assert.equal(decoded.data[i], expected[i], `channel ${i}`);
+  }
 });
 
 test('float decode preserves non-finite half values without clamping', () => {

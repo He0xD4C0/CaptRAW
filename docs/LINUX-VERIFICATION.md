@@ -553,3 +553,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round49远端结果：run `50756115176` 三jobs success（Windows JS、Ubuntu JS、Hidden Electron preview/lease flow），增强canvas脚本在GitHub Windows runner真实通过Float16 display-p3上下文/像素断言。
+
+
+### 新 Goal Round50：display-p3-linear Float16预览转换
+
+- decodeRenderV2Lease支持display-p3-linear→display-p3 OETF RGB，alpha/NaN/Inf/负值/HDR；rec709-linear/非法srgb拒绝；源10/10、unit311(293pass/18skip)、typecheck5/5/build:ui；真实Electron Canvas脚本float16 linear ok=true读回half值符合期望，exit0。

@@ -111,6 +111,27 @@ try{
       halfRead.data[2]===0.5&&halfRead.data[3]===1&&halfRead.data[4]===0.25&&
       halfRead.data[5]===2&&halfRead.data[6]===0&&halfRead.data[7]===1&&
       Object.prototype.toString.call(halfRead.data)==='[object Float16Array]';
+    const linValues=new Float16Array([0.5,-0.5,0.001,1,2,0.25,-0.001,1]);
+    const linBytes=new Uint8Array(16),linView=new DataView(linBytes.buffer);
+    new Uint16Array(linValues.buffer).forEach((bits,index)=>linView.setUint16(index*2,bits,true));
+    const linLease={...halfLease,leaseId:'lease-linear',colorSpace:'display-p3-linear'};
+    const linBundle={terminal:{leases:[linLease]},result:{},leases:[{lease:linLease,bytes:linBytes}]};
+    const linCanvas=document.createElement('canvas');let linReal=null,linAck=false;
+    const linTarget={
+      get width(){return linCanvas.width;},set width(v){linCanvas.width=v;},
+      get height(){return linCanvas.height;},set height(v){linCanvas.height=v;},
+      getContext(id,settings){linReal=linCanvas.getContext(id,settings);
+        return {putImageData(image,x,y){linReal.putImageData(image,x,y);}};},
+    };
+    await mod.presentRenderV2Frame(linBundle,linTarget,async()=>{linAck=true;});
+    const linAttrs=linReal.getContextAttributes();
+    const linRead=linReal.getImageData(0,0,2,1,{colorSpace:'display-p3',pixelFormat:'rgba-float16'});
+    const encode=value=>Math.abs(value)<=0.0031308?12.92*value:
+      Math.sign(value)*(1.055*Math.pow(Math.abs(value),1/2.4)-0.055);
+    const linExpected=[0,1,2,3,4,5,6,7].map(i=>i%4===3?linValues[i]:encode(linValues[i]));
+    const linearOk=linAck&&linAttrs.colorSpace==='display-p3'&&linAttrs.colorType==='float16'&&
+      linRead.data.length===8&&linExpected.every((want,i)=>
+        Math.abs(linRead.data[i]-want)<=0.001*(1+Math.abs(want)));
     client.dispose();
     return {log,ackCount:acks.length,bytesLength:frame.leases[0].bytes.length,
       width:canvas.width,height:canvas.height,exact,readLength:read.data.length,
@@ -118,13 +139,16 @@ try{
       listenersAfter:listeners.size,
       float:{ok:half,ack:halfAck,width:halfCanvas.width,height:halfCanvas.height,
         colorSpace:halfAttrs.colorSpace,colorType:halfAttrs.colorType,
-        data:Array.from(halfRead.data.slice(0,8)),tag:Object.prototype.toString.call(halfRead.data)}};
+        data:Array.from(halfRead.data.slice(0,8)),tag:Object.prototype.toString.call(halfRead.data)},
+      linear:{ok:linearOk,ack:linAck,colorSpace:linAttrs.colorSpace,colorType:linAttrs.colorType,
+        data:Array.from(linRead.data.slice(0,8)),expected:linExpected}};
   });
   const expected=['submit','fetch:captraw://lease/lease-fit-1','ack:lease-fit-1','put'];
   const ok=JSON.stringify(result.log)===JSON.stringify(expected)&&
     result.ackCount===1&&result.bytesLength===32&&result.width===4&&result.height===2&&
     result.exact===true&&result.readLength===32&&result.decodedEncoding==='rgba8'&&
-    result.decodedColorSpace==='srgb'&&result.listenersAfter===0&&result.float.ok===true;
+    result.decodedColorSpace==='srgb'&&result.listenersAfter===0&&result.float.ok===true&&
+    result.linear.ok===true;
   console.log(JSON.stringify({ok,result},null,2));
   if(ok)code=0;
 }catch(error){

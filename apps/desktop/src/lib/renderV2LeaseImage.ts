@@ -64,7 +64,7 @@ export function decodeRenderV2Lease(
     return {encoding: 'rgba8', colorSpace: 'srgb', width, height, data};
   }
   if (lease.encoding === 'rgba16float-le') {
-    if (lease.colorSpace !== 'display-p3') {
+    if (lease.colorSpace !== 'display-p3' && lease.colorSpace !== 'display-p3-linear') {
       throw new TypeError(`${String(lease.colorSpace)} requires linear color conversion before display`);
     }
     if (rowBytes !== width * 8) throw new RangeError('rgba16float-le rowBytes must equal width * 8');
@@ -77,8 +77,19 @@ export function decodeRenderV2Lease(
     for (let i = 0; i < expected; i += 2) {
       view.setUint16(i, bytes[i]! | (bytes[i + 1]! << 8), true);
     }
-    return {encoding: 'rgba16float-le', colorSpace: 'display-p3', width, height,
-      data: new Float16Array(buffer)};
+    const data = new Float16Array(buffer);
+    if (lease.colorSpace === 'display-p3-linear') {
+      for (let i = 0; i < data.length; i++) {
+        if (i % 4 === 3) continue;
+        const value = data[i]!;
+        if (!Number.isFinite(value)) continue;
+        const magnitude = Math.abs(value);
+        data[i] = magnitude <= 0.0031308
+          ? 12.92 * value
+          : Math.sign(value) * (1.055 * Math.pow(magnitude, 1 / 2.4) - 0.055);
+      }
+    }
+    return {encoding: 'rgba16float-le', colorSpace: 'display-p3', width, height, data};
   }
   throw new TypeError(`unsupported v2 frame encoding: ${String(lease.encoding)}`);
 }

@@ -466,3 +466,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 审查发现`presentRenderV2Frame`原先对所有base帧调用默认`canvas.getContext('2d')`（sRGB），发布display-p3 half-float租约时无法正确启用float16预览context。修复按decoded encoding请求：rgba8→`{colorSpace:'srgb'}`；rgba16float-le→`{colorSpace:'display-p3',colorType:'float16'}`；RenderV2CanvasTarget接口同步settings类型。
 - 单元新增P3 presenter context断言（检查传入的context settings、ImageData display-p3/rgba-float16及Float16值[1,-1,.5,0]）；lease-image+frame-client源19/19；真实typecheck5/5、build:ui、unit310(292pass/0fail/18skip)。增强`verify-render-v2-canvas`真实Electron P3上下文attributes colorSpace display-p3/colorType float16、读回Float16Array `[1,-1,0.5,1,0.25,2,0,1]`与RGBA8精确32字节双通过，exit0。透明像素在预乘canvas读回会清RGB为0是浏览器语义，脚本fixture使用alpha1验证颜色。仍fake API/fetch、非真实engine/React按钮。
+
+
+### display-p3-linear Float16解码与呈现（新 Goal Round50）
+
+- 此前float16仅接受display-p3并拒绝linear；现`display-p3-linear`租约解码到显示用display-p3：仅在RGB通道应用Display-P3/sRGB分段OETF（|x|≤0.0031308线性段12.92x，大于段sign(x)*(1.055*|x|^(1/2.4)-0.055)），alpha不转换，NaN/Inf/负值扩展符号保留，输出仍Float16Array；`rec709-linear`需色域矩阵仍拒绝、srgb非法组合仍拒绝。
+- 单测覆盖拒绝/线性分段/幂次段/负值/超1 HDR/NaN/alpha；lease-image源10/10、typecheck5/5、build:ui、unit **311(293pass/0fail/18skip)**。真实Electron canvas脚本新增display-p3-linear opaque像素`[.5,-.5,.001,1,2,.25,-.001,1]`presenter→真实P3 float16 context，读回`[.7353515625,-.7353515625,.01292419,1,1.353515625,.537109375,-.01292419,1]`符合half舍入，linear ok=true与RGBA8/P3直接路径同过exit0。rec709仍无转换/真实engine/产品UI按钮。
