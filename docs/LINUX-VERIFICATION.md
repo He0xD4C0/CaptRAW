@@ -212,3 +212,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 - 解除限制后已 `git fetch` 同步、新建并推送 `feat/kernel-rpc-gpu-legacy`：提交 `8c31f7d`（215 文件，核心/库/协议/测试/文档），随后以 `git subtree split` 保留 core/lib 历史推送至公开 `He0xD4C0/captraw-core`（`c9121fc` + `3acf256` 加入 LICENSE/COPYRIGHT/STANDALONE）与 `He0xD4C0/captraw-libs`（`2bcd650` + `ad2fdf1` 加入 GPL/THIRD_PARTY/来源清单与校验器，独立 manifest 9/18/35 校验通过）。父仓提交 `ea64e6f` 将 `core/`、`lib/` 替换为子模块并推送；当前分支 pin core `3acf256`、lib `fee4f71`（含后续工具提交）。首次父仓/新库 commit 已实际推送，无 force；新库 CI 迁移与 captraw.lock 真实锁/干净递归 clone 仍未完成。
 - 硬件 Vulkan 实测：驱动包未注册 `vulkan-1-x64.dll`/`nv-vk64.json`，用进程级 `--loader` 与 `VK_DRIVER_FILES` 加载；caps probe `--require-hardware --json` rc0 得 GTX1070、hardwareEligible=true、software=false、API1.4.312、compute queues、显存堆 8,458,862,592 bytes。
 - pilot 用临时官方 Vulkan-Headers v1.4.341（SHA `8876aad…cf3f`）MSVC 编译，修 min/max 宏；新增显式 `--loader`/`--stages` 后真实硬件 1M/21：0 mismatch，单阶段 speedup P50/P95 约0.534×/0.531×；stages 1/4/8/16 结果均 <1×、exit8（详见 GPU-RESEARCH §6）。Lib 修改已提交推送 `fee4f71` 并更新父仓 pin；临时归档/头/构建/DLL副本清理。真实硬件像素正确，但性能门槛未通过，故 wp5 未完成/未启默认 GPU。
+
+
+### Round100（2026-12-21）：D3D11 saturation pilot GTX1070 达到性能门槛
+
+- 解除暂停后继续 GPU。新增 `lib/tools/d3d11_saturation_pilot.cpp` 及 WIN32 CMake 目标 `captraw_d3d11_saturation_pilot`（captraw_saturation+d3d11+d3dcompiler+dxgi）；无外部运行时依赖，MSVC Release 构建 0 warnings（临时目录已删）。CPU参照实际调用 `captraw::sat::apply`；GPU SM5.0 HLSL同公式，真实 hardware D3D11 FL11 + 1M Pixels StructuredBuffer/RWStructuredBuffer + staging readback，21样本。
+- 实测 `--elements 1048576 --iterations 21 --require-threshold --json`：**0 mismatches / maxAbsError 0.025?→0.0234375**，CPU P50/P95 30.9175/43.8055 ms，GPU 1.6389/1.7534 ms，speedup **18.8648× / 24.9832×**，thresholdPassed=true、exit0。4096×5：0 mismatch/maxAbs0.015625、GPU优势1.641×/1.323× smoke（未要求threshold）。已commit lib `f179879` 并push，父仓pin更新推送；文档记录。边界：pilot仍非生产backend，未接VM/调度/取消预算/跨硬件/上传链路/ABI；不能据此宣称整套GPU后端或总验收完成。

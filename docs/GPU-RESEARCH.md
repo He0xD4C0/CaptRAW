@@ -291,3 +291,10 @@
 
 - 首次单阶段独立运行（相同 1M/21）GPU P50/P95 0.858/1.093ms、CPU 0.458/0.581ms、speedup 0.534×/0.531×、exit8；不同次运行波动但结论一致。4096/5 功能样本 0 mismatch。
 - 结论：**硬件 Vulkan 路径已真实打通且像素完全一致**，但简单曝光/乘法是带宽与提交开销主导演算，在当前 host-coherent 单 buffer pilot 上未达到 1.5×；多 stages 在旧卡上反而更低。不得将此路径启用默认 GPU。下一步如需真实加速，应针对算术更重的真实算子（曲线/查表/饱和度/滤波）与 device-local staging/批处理测量，或实现 D3D11 compute 后备；本轮没有生产 GPU 后端、没有硬件达标门槛。临时下载/Headers/构建/驱动 DLL 副本均已删除，驱动 DLL 未进仓库。
+
+
+## 7. Round100：D3D11 Compute 饱和度/自然饱和度重算子突破
+
+- 新 `lib/tools/d3d11_saturation_pilot.cpp` + CMake WIN32 target `captraw_d3d11_saturation_pilot`（链接 captraw_saturation/d3d11/d3dcompiler/dxgi）；D3D11 hardware device FL11.0，运行期 D3DCompile `cs_5_0`，CPU 规范调用 captraw::sat::apply(sat+50,vib+20,默认sRGB亮度行)，GPU 同公式 float32 `pow`、caption noise 下界1/65536，输入/输出 StructuredBuffer+staging。
+- GTX 1070 实测 1M pixels/21 样本：**mismatches=0、maxAbsoluteError=0.0234375（容差0.25）、thresholdPassed=true、exit0**；CPU P50/P95 **30.9175/43.8055 ms**，GPU **1.6389/1.7534 ms**，speedup P50 **18.8648×**/P95 **24.9832×**，requiredSpeedup1.5。4096×5 smoke：0 mismatch/maxAbs 0.015625、speedup1.641×/1.323×（不达门槛但仅smoke）。
+- 结论：此 GTX1070（Pascal）上，**D3D11 Compute 对算术密集型真实像素算子是有效加速路径**；它不依赖缺失的 Vulkan loader/注册或 CUDA/OpenCL。当前仍为 opt-in pilot：未实现通用生产后端、多算子驻留链调度/缓存、取消/超时/设备丢失、预算、模块 ABI/backend enum、跨厂商硬件与端到端上传读回产品路径验收，不得据此启用默认 GPU。Vulkan 曝光 pilot 的通过硬件枚举/0 mismatch/不达门槛证据仍保留作对照。
