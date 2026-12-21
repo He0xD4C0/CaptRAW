@@ -303,3 +303,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 用临时 pnpm 11.25.0 与 `pnpm install --frozen-lockfile` 安装318包（锁文件supply-chain通过；Node v26.13.1对package engines >=24.22.2 <25仅warning）。真实 `pnpm typecheck`：contracts/desktop-core/desktop共5/5 tasks成功，覆盖render-v2 ShellHost、Electron bridge、main/preload与window.captrawV2类型。真实 `pnpm build:ui`：Vite 1798 modules、renderer资产与esbuild main.cjs/preload.cjs生成，3/3 tasks成功（仅有既有chunk size提示）。
 - 首次 `pnpm test:unit` 287 tests：261 pass/8 fail/18 skip；失败1项是art-ui-branding.branding测试硬编码main.ts许可证行号315因新增bridge移到342，7项brush-program为Windows直接spawn带shebang .mjs导致EFTYPE。已修：品牌测试仍断言零violations且唯一允许匹配位于main.ts任意真实行号；brush测试Windows用Node可执行硬链接worker.exe并传脚本路径（fake worker不读资源目录），POSIX保留原路径。重跑两文件13/13通过，全量 **269 pass / 0 fail / 18 skipped**（跳过为固定ART源码树或构建的Core probe二进制不可用）。验证后已清理node_modules、dist、.turbo、临时pnpm工具及失败遗留brush临时目录。
+
+
+### 新 Goal Round2：远端 Windows/Linux Shell CI 与拆库后旧 workflows 修复
+
+- `.github/workflows/ci.yml` 扩展为 Ubuntu-24.04 + windows-latest matrix、支持 `workflow_dispatch` 与 feature 分支 push、checkout 递归子模块；旧 `core-rpc.yml`/`lib-kernel.yml`/`macos-smoke.yml` 的 checkout 也改为 `submodules: recursive`（拆库后 gitlink 不拉子模块导致旧 CI failure）。
+- 首次远端 Windows job 真实暴露 `LICENSE` canonical SHA-256 因 autocrlf CRLF 失配（268 pass/1 fail）；新增 `.gitattributes` 固定 `LICENSE text eol=lf`，不放宽哈希断言。重新推送后 runs：JavaScript checks `50738484660` success（Ubuntu + Windows）；Portable kernel `50738484618` success；Core RPC stack `50738484584` success（Windows Release、Ubuntu Release、Ubuntu GCC ASan+UBSan 全通过）。前面旧 run failure 属修复前证据已保留在 Actions 历史。
