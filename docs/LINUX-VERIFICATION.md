@@ -545,3 +545,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 新增`scripts/verify-render-v2-canvas.mjs`+package `verify:render-v2-canvas`；esbuild JS API内存bundle真实RenderV2FrameClient/decode/createImageData/present（stdin不落临时source），隐藏Electron/CDP page.evaluate执行（不触inline CSP），真实HTMLCanvas 2D put/get读回4×2 RGBA8 32字节，断言log=`submit,fetch:captraw://lease/lease-fit-1,ack:lease-fit-1,put`、ackCount1、exact=true、listenersAfter0并清理进程/目录。
 - 本地`node scripts/verify-render-v2-canvas.mjs --port 9455` exit0 ok=true。`.github/workflows/ci.yml` render-v2-gui job新增该步骤；远端run `50755559555` 三jobs全success（Hidden Electron v2 preview and lease flow、Windows JS、Ubuntu JS），远程日志确认canvas断言通过。仍fake captrawV2/fetch+真实模块/Canvas，不是React UI按钮/真实bridge/真实产品Core。
+
+
+### 新 Goal Round49：Float16 display-p3预览上下文修复
+
+- presentRenderV2Frame按decoded encoding选2D上下文srgb vs display-p3/float16；新增单元P3上下文断言；租约/客户端源19/19、真typecheck5/5、build:ui、unit310(292pass/18skip)。真实Electron增强脚本实际presenter两分支exit0：RGBA8 32字节exact、Float16 P3 attributes与读回[1,-1,0.5,1,0.25,2,0,1]。

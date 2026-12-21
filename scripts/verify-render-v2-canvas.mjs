@@ -89,17 +89,42 @@ try{
     let exact=read.data.length===bytes.length;
     for(let i=0;i<bytes.length&&exact;++i)if(read.data[i]!==bytes[i])exact=false;
     const decoded=mod.decodeRenderV2Lease(lease,bytes);
+    const halfBits=[0x3c00,0xbc00,0x3800,0x3c00,0x3400,0x4000,0,0x3c00];
+    const halfBytes=new Uint8Array(16),halfView=new DataView(halfBytes.buffer);
+    halfBits.forEach((value,index)=>halfView.setUint16(index*2,value,true));
+    const halfLease={leaseId:'lease-float',sessionId:'session-ui-1',generation:2,kind:'fit',
+      role:'base',x:0,y:0,width:2,height:1,rowBytes:16,encoding:'rgba16float-le',colorSpace:'display-p3'};
+    const halfBundle={terminal:{leases:[halfLease]},result:{},leases:[{lease:halfLease,bytes:halfBytes}]};
+    const halfCanvas=document.createElement('canvas');let halfReal=null,halfAck=false;
+    const halfTarget={
+      get width(){return halfCanvas.width;},set width(v){halfCanvas.width=v;},
+      get height(){return halfCanvas.height;},set height(v){halfCanvas.height=v;},
+      getContext(id,settings){halfReal=halfCanvas.getContext(id,settings);
+        return {putImageData(image,x,y){halfReal.putImageData(image,x,y);}};},
+    };
+    await mod.presentRenderV2Frame(halfBundle,halfTarget,async()=>{halfAck=true;});
+    const halfAttrs=halfReal.getContextAttributes();
+    const halfRead=halfReal.getImageData(0,0,2,1,{colorSpace:'display-p3',pixelFormat:'rgba-float16'});
+    const half=halfAck&&halfAttrs.colorSpace==='display-p3'&&halfAttrs.colorType==='float16'&&
+      halfCanvas.width===2&&halfCanvas.height===1&&
+      halfRead.data.length===8&&halfRead.data[0]===1&&halfRead.data[1]===-1&&
+      halfRead.data[2]===0.5&&halfRead.data[3]===1&&halfRead.data[4]===0.25&&
+      halfRead.data[5]===2&&halfRead.data[6]===0&&halfRead.data[7]===1&&
+      Object.prototype.toString.call(halfRead.data)==='[object Float16Array]';
     client.dispose();
     return {log,ackCount:acks.length,bytesLength:frame.leases[0].bytes.length,
       width:canvas.width,height:canvas.height,exact,readLength:read.data.length,
       decodedEncoding:decoded.encoding,decodedColorSpace:decoded.colorSpace,
-      listenersAfter:listeners.size};
+      listenersAfter:listeners.size,
+      float:{ok:half,ack:halfAck,width:halfCanvas.width,height:halfCanvas.height,
+        colorSpace:halfAttrs.colorSpace,colorType:halfAttrs.colorType,
+        data:Array.from(halfRead.data.slice(0,8)),tag:Object.prototype.toString.call(halfRead.data)}};
   });
   const expected=['submit','fetch:captraw://lease/lease-fit-1','ack:lease-fit-1','put'];
   const ok=JSON.stringify(result.log)===JSON.stringify(expected)&&
     result.ackCount===1&&result.bytesLength===32&&result.width===4&&result.height===2&&
     result.exact===true&&result.readLength===32&&result.decodedEncoding==='rgba8'&&
-    result.decodedColorSpace==='srgb'&&result.listenersAfter===0;
+    result.decodedColorSpace==='srgb'&&result.listenersAfter===0&&result.float.ok===true;
   console.log(JSON.stringify({ok,result},null,2));
   if(ok)code=0;
 }catch(error){

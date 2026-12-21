@@ -131,7 +131,9 @@ test('present commits after acknowledgement and never draws when ack fails', asy
   }
   const canvas = {
     width: 99, height: 98,
-    getContext() {
+    getContext(id, settings) {
+      assert.equal(id, '2d');
+      assert.deepEqual(settings, {colorSpace: 'srgb'});
       return {putImageData(image, x, y) {
         assert.deepEqual(events, ['ack']);
         events.push('put');
@@ -177,4 +179,31 @@ test('present rejects missing base/context/decode before calling acknowledge', a
   const badBytes = {...bundle, leases: [{lease: leaseBase, bytes: new Uint8Array(3)}]};
   await assert.rejects(presentRenderV2Frame(badBytes, noContext, ack, class {}), /length 3, expected 4/);
   assert.equal(acks, 0);
+});
+
+test('present requests the float16 display-p3 context for half-float leases', async () => {
+  const h = half({width: 1, height: 1, rowBytes: 8, role: 'base'});
+  const raw = new Uint8Array(8);
+  const view = new DataView(raw.buffer);
+  view.setUint16(0, 0x3c00, true);
+  view.setUint16(2, 0xbc00, true);
+  view.setUint16(4, 0x3800, true);
+  view.setUint16(6, 0, true);
+  const bundle = {terminal: {leases: [h]}, result: {}, leases: [{lease: h, bytes: raw}]};
+  class FakeImageData {
+    constructor(data, width, height, settings) {
+      Object.assign(this, {data, width, height, settings});
+    }
+  }
+  let seen = null, drawn = null;
+  const canvas = {width: 9, height: 9, getContext(id, settings) {
+    seen = {id, settings};
+    return {putImageData(image) { drawn = image; }};
+  }};
+  let acked = false;
+  await presentRenderV2Frame(bundle, canvas, async () => { acked = true; }, FakeImageData);
+  assert.equal(acked, true);
+  assert.deepEqual(seen, {id: '2d', settings: {colorSpace: 'display-p3', colorType: 'float16'}});
+  assert.deepEqual(drawn.settings, {colorSpace: 'display-p3', pixelFormat: 'rgba-float16'});
+  assert.deepEqual(Array.from(drawn.data), [1, -1, 0.5, 0]);
 });

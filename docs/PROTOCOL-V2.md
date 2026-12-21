@@ -460,3 +460,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 审查发现`RenderV2FrameClient.request`只在进入时检查disposed：等待`status()`期间dispose不会阻止后续submit；读取lease期间dispose仍可能返回bundle。修复：status返回后立即复查disposed，抛`RenderV2FrameClient is disposed`且不submit；每个lease字节读取后复查disposed，抛错由现有catch统一尝试ack该终态全部leases，不返回部分bundle。
 - 新测试用deferred status/fetch：status挂起时dispose→reject且submitCalls=0；两lease读取挂起时dispose→reject disposed且两lease各ack一次、不返回字节。源frame-client10/10；真实pnpm typecheck5/5、build:ui成功、unit **309 tests：291pass/0fail/18skip**，清理产物。
+
+
+### Float16 display-p3实际Canvas上下文修复（新 Goal Round49）
+
+- 审查发现`presentRenderV2Frame`原先对所有base帧调用默认`canvas.getContext('2d')`（sRGB），发布display-p3 half-float租约时无法正确启用float16预览context。修复按decoded encoding请求：rgba8→`{colorSpace:'srgb'}`；rgba16float-le→`{colorSpace:'display-p3',colorType:'float16'}`；RenderV2CanvasTarget接口同步settings类型。
+- 单元新增P3 presenter context断言（检查传入的context settings、ImageData display-p3/rgba-float16及Float16值[1,-1,.5,0]）；lease-image+frame-client源19/19；真实typecheck5/5、build:ui、unit310(292pass/0fail/18skip)。增强`verify-render-v2-canvas`真实Electron P3上下文attributes colorSpace display-p3/colorType float16、读回Float16Array `[1,-1,0.5,1,0.25,2,0,1]`与RGBA8精确32字节双通过，exit0。透明像素在预乘canvas读回会清RGB为0是浏览器语义，脚本fixture使用alpha1验证颜色。仍fake API/fetch、非真实engine/React按钮。

@@ -105,7 +105,10 @@ export function createRenderV2ImageData<T>(
 export interface RenderV2CanvasTarget<T> {
   width: number;
   height: number;
-  getContext(contextId: '2d'): {putImageData(image: T, dx: number, dy: number): void} | null;
+  getContext(contextId: '2d', settings?: {
+    colorSpace: 'srgb' | 'display-p3';
+    colorType?: 'float16';
+  }): {putImageData(image: T, dx: number, dy: number): void} | null;
 }
 
 // Commits a decoded base lease to a 2D canvas only after every consumer ack has
@@ -122,7 +125,9 @@ export async function presentRenderV2Frame<T>(
   if (base === undefined) throw new Error('published v2 frame has no base lease');
   const decoded = decodeRenderV2Lease(base.lease, base.bytes);
   const image = createRenderV2ImageData(decoded, ImageDataCtor);
-  const context = canvas.getContext('2d');
+  const context = decoded.encoding === 'rgba16float-le'
+    ? canvas.getContext('2d', {colorSpace: 'display-p3', colorType: 'float16'})
+    : canvas.getContext('2d', {colorSpace: 'srgb'});
   if (context === null) throw new Error('2D canvas context is unavailable');
   await acknowledge(bundle);
   canvas.width = decoded.width;
