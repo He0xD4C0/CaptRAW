@@ -420,3 +420,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - `RenderV2LeaseConsumer.retainLease(lease)` 公开单消费者 hold，返回幂等 release（最终持有者释放时发送唯一 frame.ack）；`useLease` 复用它。`RenderV2ShellHost.ackLease(lease)` 做一次 retain→release，完整 FrameLeaseV2 先经 parseFrameLeaseV2，关闭后拒绝，成功最终 ack 后注销 protocol lease。Electron main新增IPC `render-v2:ack`，preload `captrawV2.ackLease(lease)`，类型契约同步。renderer现可 onEvent→fetch captraw://lease→解码使用→ackLease 释放。
 - 测试：bridge detail事件真实子进程租约经 host.handle 200后，用 onPublished 的完整 lease metadata 调 host.ackLease得到acknowledged=true，host.hasLease false，随后handle返回404。源render-v2套件46/46；真实依赖typecheck5/5、build:ui成功、unit290(272pass/0fail/18skip)。未导致重复ack或残留注册；验证后产物清理。仍未接入真实renderer组件/GUI/真实v2核心。
+
+
+### Renderer `RenderV2FrameClient`（新 Goal Round12）
+
+- 新增 `apps/desktop/src/lib/renderV2FrameClient.ts`（纯renderer，无Node依赖）：构造接收 `CaptRAWAPIV2`、可注入fetch与timeout；先订阅 `onEvent` 再按其key(session/generation/kind)登记等待并submitIntent，处理事件早于RPC返回的竞态；收到publish terminal后依次fetch `captraw://lease/<encodeURIComponent(id)>`，拒绝`.`/`..`，将非2xx的`x-captraw-lease-error`/JSON message映射错误，验证字节数=rowBytes×height，全部成功才返回 `{terminal,result,leases:[{lease,bytes}]}`。读取失败自动尝试ack该终态全部leases（不让清理错误覆盖主错误）；submit失败/超时清除等待；`acknowledge(bundle)`幂等，只有全部ack成功才记录，失败可重试；`dispose`取消订阅并拒绝挂起请求。
+- 测试新增8项fake API/fetch覆盖竞态、URL编码、多lease失败清理、长度不符、超时可重试、提交失败清理/ack失败重试与dispose。真实依赖 `pnpm typecheck`5/5、`pnpm build:ui`成功、全量unit **298 tests / 280 pass / 0 fail / 18 skip**。仍未把该客户端接到现有renderer UI组件/画布显示或真实产品v2 Core；未运行Electron实机。

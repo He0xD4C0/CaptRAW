@@ -354,3 +354,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round11：renderer ack 闭环
 
 - Consumer公开幂等retainLease；Host.ackLease单次retain/release+最终注销；main IPC render-v2:ack、preload captrawV2.ackLease、类型契约；bridge真实fake engine测试ack true/lease false/404。源46/46，真依赖typecheck5/5、build:ui、unit290(272pass/18skip)。产物清理，未做真实UI消费/Electron GUI。
+
+
+### 新 Goal Round12：renderer v2 frame client
+
+- 新增RenderV2FrameClient（订阅→submit→fetch captraw://lease→长度验证→ack）和8项fake测试；真实typecheck5/5、build:ui、unit298(280pass/0fail/18skip)。未接现有renderer组件/画布/真实产品Core/Electron GUI。
