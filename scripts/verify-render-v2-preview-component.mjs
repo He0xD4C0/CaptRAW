@@ -61,7 +61,7 @@ try{
   await page.evaluate(()=>{
     const bytes=new Uint8Array(16);
     for(let i=0;i<16;i++)bytes[i]=i%4===3?255:(i*13+7)&255;
-    const state={listeners:new Set(),log:[],deferred:[],ackStarted:0,deferAck:false};
+    const state={listeners:new Set(),log:[],deferred:[],ackStarted:0,deferAck:false,failAckOnce:false};
     window.__r54={state,bytes};
     state.api={
       async status(){return {available:true,leases:0};},
@@ -78,6 +78,7 @@ try{
       async ackLease(record){
         state.log.push(`ack:${record.leaseId}`);state.ackStarted++;
         const result={leaseId:record.leaseId,acknowledged:true};
+        if(state.failAckOnce){state.failAckOnce=false;throw new Error('ack failed');}
         if(!state.deferAck)return result;
         return new Promise(resolve=>state.deferred.push(()=>resolve(result)));
       },
@@ -117,12 +118,38 @@ try{
       alert:document.querySelector('[data-test-host="1"] [role=alert]')?.textContent??null,
       log:[...window.__r54.state.log]};
   });
+  await page.evaluate(()=>{window.__r54.state.deferAck=false;window.__r54.state.failAckOnce=true;
+    window.__r54.state.log.length=0;});
+  await mount('session-retry');
+  await page.waitForFunction(()=>!document.querySelector('[data-test-host="1"] button')?.disabled);
+  await host.getByRole('button',{name:'生成 v2 预览',exact:true}).click();
+  await host.getByRole('alert').waitFor({state:'visible'});
+  await page.waitForFunction(()=>!document.querySelector('[data-test-host="1"] button')?.disabled);
+  const failure=await page.evaluate(()=>{
+    const c=document.querySelector('[data-test-host="1"] canvas');
+    return {width:c.width,height:c.height,
+      alert:document.querySelector('[data-test-host="1"] [role=alert]')?.textContent??null,
+      status:document.querySelector('[data-test-host="1"] [role=status]')?.textContent??null,
+      log:[...window.__r54.state.log]};
+  });
+  await host.getByRole('button',{name:'生成 v2 预览',exact:true}).click();
+  await host.getByRole('status').waitFor({state:'visible'});
+  const retry=await page.evaluate(()=>{
+    const c=document.querySelector('[data-test-host="1"] canvas'),d=c.getContext('2d').getImageData(0,0,4,1).data;
+    return {width:c.width,height:c.height,exact:Array.from(d).every((v,i)=>v===window.__r54.bytes[i]),
+      alert:document.querySelector('[data-test-host="1"] [role=alert]')?.textContent??null,
+      status:document.querySelector('[data-test-host="1"] [role=status]')?.textContent??null,
+      log:[...window.__r54.state.log]};
+  });
   const expectedLog=['submit:session-ok','ack:lease-session-ok'];
   const ok=success.status?.includes('4 × 1')&&success.width===4&&success.height===1&&success.exact===true&&
     JSON.stringify(success.log)===JSON.stringify(expectedLog)&&race.width===0&&race.height===0&&
     race.status===null&&race.alert===null&&race.log.includes('ack:lease-session-race')&&
-    !race.log.includes('submit:session-after');
-  console.log(JSON.stringify({ok,success,race},null,2));
+    !race.log.includes('submit:session-after')&&failure.width===0&&failure.height===0&&
+    failure.alert?.includes('v2 lease acknowledgements failed')&&failure.status===null&&
+    JSON.stringify(failure.log)===JSON.stringify(['submit:session-retry','ack:lease-session-retry','ack:lease-session-retry'])&&
+    retry.width===4&&retry.height===1&&retry.exact===true&&retry.alert===null&&retry.status?.includes('4 × 1');
+  console.log(JSON.stringify({ok,success,race,failure,retry},null,2));
   await page.evaluate(()=>window.__renderV2PreviewMount.unmount());
   if(ok)code=0;
 }catch(error){

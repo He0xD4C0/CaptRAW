@@ -495,3 +495,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 组件增加可选`api?:CaptRAWAPIV2`注入（生产App不传，仍取globalThis.captrawV2；真实Electron preload导出属性不可写，不能用测试赋值覆盖）。stub status effect依赖[apiOverride]。新增`scripts/verify-render-v2-preview-component.mjs`+package `verify:render-v2-preview`：esbuild真实React组件/React DOM bundle，在隐藏Electron renderer额外容器挂载，Playwright实际点击“生成 v2 预览”。fake api/fetch返回16字节RGBA8；成功态status`v2 fit 租约帧已绘制 · 4 × 1`、canvas4×1逐字节exact、log submit→ack。
 - 竞态：第二次点击后fake ack挂起，同root rerender切到session-after；session effect清canvas为0×0，resolve旧ack等200ms后canvas仍0×0、无status/alert、未submit session-after，旧ack日志存在；无page/console errors，exit0 ok=true。真实typecheck5/5、build:ui、unit313(295pass/18skip)。这是真实React组件按钮+同实例canvas/session effect，但仍挂载测试容器+fake API/fetch，不是整个活动RAW App/native引擎/可见人工GUI验收。
+
+
+### 预览按钮ack失败/重试不提交部分结果（新 Goal Round55）
+
+- 真实React组件脚本新增：fake ack首次抛错、FrameClient cleanup第二次ack成功。状态：canvas0×0、status=null、alert=`AggregateError: one or more v2 lease acknowledgements failed`（真实client聚合错误），log submit→ack失败→ack cleanup；不绘制部分帧，按钮恢复可用。再次点击：清alert、新submit/ack成功、status `v2 fit 租约帧已绘制 · 4 × 1`、canvas4×1像素exact。完整四段success/race/failure/retry本地exit0 ok=true；仍测试容器+fake API/fetch，非整活动RAW App。

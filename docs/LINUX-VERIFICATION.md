@@ -593,3 +593,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round54远端：JavaScript checks run `50759540545` 三jobs success；Hidden Electron job新增React真实组件按钮/同root切会话步骤通过，成功绘制status/canvas exact与race旧ack不回绘断言。
+
+
+### 新 Goal Round55：React预览ack失败与重试
+
+- verify-render-v2-preview-component新增失败首次ack+cleanup成功→0×0/no status/alert聚合错误；重试清alert绘制4×1 exact exit0/oktrue四段。无产品代码修改；脚本由既有CI步骤执行。
