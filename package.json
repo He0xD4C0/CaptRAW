@@ -27,6 +27,7 @@
     "build:ui": "turbo run build --filter=@captraw/desktop...",
     "build:native": "node scripts/build-native.mjs",
     "bench:preview": "node tests/bench/preview-trace.mjs",
+    "fetch:native": "node scripts/fetch-native.mjs",
     "build:app": "node scripts/verify-app-build.mjs",
     "build": "turbo run build:app",
     "typecheck": "turbo run typecheck",

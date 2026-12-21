@@ -1,6 +1,6 @@
 # `captraw.lock.json` 契约（schemaVersion 2）
 
-> 状态（2026-12-20）：[`scripts/captraw-lock.mjs`](../scripts/captraw-lock.mjs) 实现的是 **schemaVersion 2** 的只读校验与本地产物核验；v1 清单会被明确拒绝。仓库目前**没有**真实 `captraw.lock.json`，校验器也从不生成它；[`package.json`](../package.json) 没有 `fetch:native`，按锁下载、缓存、安装与运行握手都**尚未实现**。本文定义字段与校验语义，本身不是一份锁，也不代表取件工具已经存在。
+> 状态（2026-12-21 更新）：[`scripts/captraw-lock.mjs`](../scripts/captraw-lock.mjs) 实现 **schemaVersion 2** 只读校验与本地产物核验；[`scripts/fetch-native.mjs`](../scripts/fetch-native.mjs) 与 `pnpm fetch:native` 现已实现按锁 HTTPS 取件、SHA-256/字节核验、内容寻址缓存、离线复用及 staging 原子安装。仓库仍**没有**真实 `captraw.lock.json`（需真实可复现发布产物与 notices 摘要），校验器也不生成锁；应用运行握手/真实发布验证仍未实现。本文定义字段与校验语义，本身不是一份锁。
 >
 > 纯 Node 边界：校验器只依赖 Node 内置模块，不 import TypeScript，不启动 Electron/原生进程，不联网。`validate` 只检查清单结构；`verify --target` 另外检查所选 target 的本地产物文件的字节数与 SHA-256。两者都不下载 `url`，也不读取 notices 或模型包的实际文件。
 
@@ -138,6 +138,6 @@
 ## 5. 当前状态、未完成项与验证边界
 
 - **真实锁仍待建**：截至 2026-12-20，仓库根没有 `captraw.lock.json`，本轮也未创建。校验器是只读的；`node scripts/captraw-lock.mjs validate --root .` 在无锁时会以退出码 1 报 `cannot read lock file ...`，这是预期行为。
-- **`fetch:native` 尚未实现**：[`package.json`](../package.json) 没有该脚本，仓库也没有取件/下载/缓存/安装布局实现。未来取件工具可以复用 `readLock`/`validateLock`/`getArtifact`/`verifyTarget` 的导出，按 `artifacts.<target>.files[].{url,path,bytes,sha256}` 下载并核对，再按需要消费 `modelPacks`、`noticesSha256` 与 `engineVersion`；这些都属于**待新增**工作，当前不存在。
+- **`fetch:native` 已实现（2026-12-21）**：[`scripts/fetch-native.mjs`](../scripts/fetch-native.mjs) 按锁下载所选 target 的 `artifacts.<target>.files[]`：只接受锁内 HTTPS（手工跟随最多 5 次重定向，拒绝降级/凭据）、流式限制字节并核对 SHA-256、以 digest 为缓存键（默认 `~/.captraw/native-cache`，`CAPTRAW_NATIVE_CACHE` 可覆盖）、`--offline` 仅复用并重验缓存、验证后的文件暂存后原子 rename 安装至 `--out`（默认 `<root>/build/native`，失败回滚，新建目录逐级拒绝 symlink 逃逸）。`--root/--target/--cache/--out/--json` 可用；只取 native artifacts，尚未取 `modelPacks`、不验证 `noticesSha256` 对应文件、不做启动版本握手，也没有真实发布锁/真实 URL 实测。
 - **真实锁的回填条件**：需要真实的 `captraw-core`/`captraw-libs` 仓库提交（`repositories` 的 `url`/`commit`）、实际可复现构建的预编译产物（`path`/`url`/`bytes`/`sha256`）、发布用的 notices 清单摘要（`noticesSha256`）以及确实要单列分发的模型包（`id`/`url`/`bytes`/`sha256`）。在这些值来自真实产物之前，不得用示例、测试 fixture 或猜测值创建正式锁。ART pin 与当前版本常量已在上文核对，但它们不是“锁已存在”的替代。
 - **本轮验证边界**：[`tests/unit/captraw-lock.test.mjs`](../tests/unit/captraw-lock.test.mjs) 用 Node 内置 `node:test`/`node:assert` 在系统临时目录创建并清理 fixture，覆盖 v2 合法清单、v1 拒绝、所有新增字段的缺失/类型/路径/URL/字节数/SHA-256 错误、缺失文件、大小不符、哈希不符、平台缺失、symlink 逃逸与 CLI 成功/失败/用法错误。2026-12-20 本机 Windows + Node 26.13.1 运行 `node --test tests/unit/captraw-lock.test.mjs` 为 **25 pass / 0 fail / 0 skipped**，`node --check` 通过；这只是纯 Node 校验器自测，**没有**真实锁、真实产物、真实远端 URL/commit 可达性、不同文件系统/符号链接环境、Electron/原生握手或取件流程的验证。
