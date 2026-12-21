@@ -503,3 +503,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - `.github/workflows/ci.yml`新增独立Windows job `render-v2-gui`（display `Hidden Electron v2 preview and lease flow`）：checkout递归子模块、Node24.22.2、pnpm11.25.0、常规install（不跳过Electron下载）、prepare:electron、build:ui、`pnpm verify:render-v2-gui`；不替代既有Ubuntu/Windows JS checks。
 - 远端run `50752881423` 三jobs全部success：JavaScript Ubuntu success、JavaScript Windows success、Hidden Electron job ID156613612120 success。job日志确认真实Windows runner：512字节/all3 true、acknowledged true、after leases0、after404404、pageErrors[]、expected404Console[]。这使隐藏窗口欢迎页面板/真实preload协议链可重复持续防回归；仍非活动RAW文档按钮点击/可见桌面截图/产品Core验收。
+
+
+### 新 Goal Round41：chmixer DSO ROI/重叠/逐行取消
+
+- smoke53→137checks/0fail build0warnings，总CHECK82,160；测试修复callback typedef/参考矩阵；未改功能。

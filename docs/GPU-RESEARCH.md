@@ -422,3 +422,8 @@
 ## 30. saturation→chmixer正式硬件门槛（新 Goal Round36）
 
 - CTest `captraw_d3d11_chain_chmixer_hardware`正式注册，执行相同4097 odd smoke与三轮1M/21 `--require-threshold`。独立三轮P50 speedup3.351×/3.386×/3.355×、P953.204×/3.355×/3.269×；Windows ON全量26/26、0warnings，其中该gate三轮GPU P50分别为11.6707/13.1109/11.2199ms，speedup P50 2.7935×/2.4911×/2.9790×、P952.3716×/2.5266×/3.6296×，全部0mismatch/maxAbs0.01171875且thresholdPassed=true。与空闲/较低负载下sat→exposure 3.37–3.44×相当，说明重算子主导下第二矩阵算子有常驻链收益；单算子chmixer仍0.38×研究负结果，不应单独上GPU。
+
+
+## 31. chmixer DSO 布局/重叠/逐行取消验证（新 Goal Round41）
+
+- chmixer module smoke增至137checks/0fail：带stride padding子ROI仅处理输入ROI像素并保持外部sentinel；CPU权威矩阵匹配；in-place；非相同重叠拒绝不改数据；第二行取消不写输出。build0warnings，总CHECK82,160。仅测试覆盖增强，不改算法/性能。
