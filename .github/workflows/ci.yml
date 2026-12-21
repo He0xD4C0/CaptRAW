@@ -79,3 +79,5 @@ jobs:
         run: pnpm verify:render-v2-gui
       - name: Verify real renderer frame client and canvas pixels
         run: pnpm verify:render-v2-canvas
+      - name: Verify React preview button and session-switch cancellation
+        run: pnpm verify:render-v2-preview

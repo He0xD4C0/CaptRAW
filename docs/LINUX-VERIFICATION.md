@@ -585,3 +585,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round53远端：JavaScript checks run `50758447912` 三jobs success（Ubuntu/Windows JS、Hidden Electron）。该远端仅证明构建/类型/既有回归，不等于活动文档组件竞态直接E2E。
+
+
+### 新 Goal Round54：真实React预览组件按钮及ack挂起切会话竞态
+
+- 可选api注入让真实RenderV2Preview挂载在隐藏Electron的独立容器，真实按钮click→fake提交/获取16字节→canvas4×1 exact/status；同root切session清canvas0×0后resolve旧ack不回绘不报错。脚本exit0/oktrue；typecheck/build/unit313(295pass/18skip)；CI新增verify:render-v2-preview步骤。非活动RAW整App/native engine。

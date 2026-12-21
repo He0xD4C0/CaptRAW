@@ -489,3 +489,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### 预览组件ack等待期间会话切换不再回绘旧帧（新 Goal Round53）
 
 - 代码审查发现`RenderV2Preview.render`在`client.acknowledge`挂起期间sessionId变化/unmount：effect先清空canvas，但旧ack成功后presenter会继续resize/putImageData回绘旧会话；finally因req不匹配不清理。修复ack callback在acknowledge完成后复查req，不匹配抛`v2 预览请求已取消`，presenter在绘制前拒绝；acknowledged已标记避免catch重复ack，session effect仍清空canvas/dispose。真实typecheck5/5、build:ui、unit **313(295pass/0fail/18skip)**。注：当前无活动RAW文档/native engine，无法通过实际按钮直接执行该组件竞态测试；修复经代码路径审查与构建/全量unit回归，未冒充GUI E2E。
+
+
+### RenderV2Preview真实组件按钮/切会话测试（新 Goal Round54）
+
+- 组件增加可选`api?:CaptRAWAPIV2`注入（生产App不传，仍取globalThis.captrawV2；真实Electron preload导出属性不可写，不能用测试赋值覆盖）。stub status effect依赖[apiOverride]。新增`scripts/verify-render-v2-preview-component.mjs`+package `verify:render-v2-preview`：esbuild真实React组件/React DOM bundle，在隐藏Electron renderer额外容器挂载，Playwright实际点击“生成 v2 预览”。fake api/fetch返回16字节RGBA8；成功态status`v2 fit 租约帧已绘制 · 4 × 1`、canvas4×1逐字节exact、log submit→ack。
+- 竞态：第二次点击后fake ack挂起，同root rerender切到session-after；session effect清canvas为0×0，resolve旧ack等200ms后canvas仍0×0、无status/alert、未submit session-after，旧ack日志存在；无page/console errors，exit0 ok=true。真实typecheck5/5、build:ui、unit313(295pass/18skip)。这是真实React组件按钮+同实例canvas/session effect，但仍挂载测试容器+fake API/fetch，不是整个活动RAW App/native引擎/可见人工GUI验收。

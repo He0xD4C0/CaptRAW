@@ -14,9 +14,9 @@ function getApi():CaptRAWAPIV2|undefined{
   return (globalThis as unknown as {captrawV2?:CaptRAWAPIV2}).captrawV2;
 }
 
-interface Props{sessionId?:string;adjustments?:Adjustments;busy?:boolean}
+interface Props{sessionId?:string;adjustments?:Adjustments;busy?:boolean;api?:CaptRAWAPIV2}
 
-export function RenderV2Preview({sessionId,adjustments,busy}:Props){
+export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride}:Props){
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(false);
   const [shown,setShown]=useState('');
@@ -27,12 +27,12 @@ export function RenderV2Preview({sessionId,adjustments,busy}:Props){
 
   useEffect(()=>{
     let active=true;
-    const api=getApi();
+    const api=apiOverride??getApi();
     if(!api){setAvailable(false);return;}
     void api.status().then(status=>{if(active)setAvailable(status.available);})
       .catch(()=>{if(active)setAvailable(false);});
     return()=>{active=false;};
-  },[]);
+  },[apiOverride]);
   useEffect(()=>()=>{
     ++requestId.current;
     clientRef.current?.dispose();
@@ -47,7 +47,7 @@ export function RenderV2Preview({sessionId,adjustments,busy}:Props){
   },[sessionId]);
 
   async function render(){
-    const api=getApi(),target=canvas.current;
+    const api=apiOverride??getApi(),target=canvas.current;
     if(!api||!sessionId||!adjustments||!target||loading)return;
     const req=++requestId.current;
     clientRef.current?.dispose();
