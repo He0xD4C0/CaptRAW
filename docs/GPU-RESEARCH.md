@@ -402,3 +402,8 @@
 ## 26. saturation→chmixer链式benchmark与98%外部争用（新 Goal Round32）
 
 - `--chain-chmixer` 1M/21：CPU sat+矩阵 vs GPU saturationChmixerSession，0 mismatch/maxAbs0.01171875 ok=true；但nvidia-smi显示外部GPU98%占用，GPU P50/P95 128.5443/144.4887ms、CPU34.1383/94.4037ms，speedup0.2656×/0.6534× thresholdPassed=false。该测量受严重共享抢占，不能据此判断链空闲性能，也不能放宽门槛或声称通过；仅证明模式/正确性并记录争用影响。此前空闲时sat→exposure链三次过1.5×，需GPU空闲再测sat→chmixer正式门槛。
+
+
+## 27. D3D11 Session 实际内存统计（新 Goal Round33）
+
+- 新查询sessionDeviceBufferBytes/sessionStagingBufferBytes揭示实际驻留：device三结构化buffer+三常量buffer，host staging只读回缓冲；provider smoke精确验证cap65536(3,145,856+1,048,576B)、budget64(3,200+1,024B)、未分配/null0。GTX1070 4097 bad=0 rc0 0warnings，WSL19/19 0warnings。为资源分级提供真实占用数据，未接上层自动预算调度。
