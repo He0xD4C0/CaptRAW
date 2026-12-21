@@ -55,6 +55,8 @@ jobs:
         shared: ["OFF", "ON"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Configure
         run: cmake -S lib -B build/kernel -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=${{ matrix.shared }}
       - name: Build
@@ -67,6 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.2'
@@ -91,6 +95,8 @@ jobs:
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Configure with sanitizers
         run: >-
           cmake -S lib -B build/lib-sanitize

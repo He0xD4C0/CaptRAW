@@ -25,6 +25,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - name: Prepare diagnostics and verify architecture
         run: |
           mkdir -p artifacts/monorepo/e2e
