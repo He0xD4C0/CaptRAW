@@ -114,22 +114,28 @@ CAPTRAW_CANDIDATE=<candidate-id> pnpm test:gate macos-smoke
 
 后台 E2E 使用隐藏且不可聚焦的 Electron 窗口。控件、截图和像素检查通过，不等于用户已完成可见窗口、跨机器安装或 Gatekeeper 验收。测试证据写入 `artifacts/`；固定样本的授权和 SHA-256 见 [fixtures 清单](../tests/fixtures/fixtures.json)。
 
+可选 v2 预览路径的隐藏 Electron 渲染器检查同样使用合成的 bridge/fetch 数据，不启动原生引擎。准备 Electron 并构建渲染器后，可运行 `pnpm verify:render-v2-gui`、`pnpm verify:render-v2-canvas` 和 `pnpm verify:render-v2-preview`。
+
 ## 仓库结构
 
 | 路径 | 职责 |
 |---|---|
-| `native/` | 无窗口 C++ 核心、上游补丁、原生接口与测试资源。 |
-| `apps/desktop/` | React 工作台、Electron main / preload 和 Vite 配置。 |
-| `packages/contracts/` | 跨进程契约、参数校验、预设和同步类型。 |
-| `packages/desktop-core/` | Node-only 的引擎、文档、编辑、预设、配置和导出服务。 |
+| `native/` | 当前 macOS 产品使用的无窗口 C++ 核心、上游补丁、原生接口与测试资源。 |
+| `core/` | `captraw-core` 子模块：Core 引擎进程与协议 v2 原型、调度 / 租约 / 预算代码和 stdio 探针。 |
+| `lib/` | `captraw-libs` 子模块：可移植的 `libcaptraw-kernel`、模块与 provider 原型和来源核验工具。 |
+| `apps/desktop/` | React 工作台、Electron main / preload、可选 v2 bridge 和 Vite 配置。 |
+| `packages/contracts/` | 跨进程契约、参数校验、预设、同步类型，以及 Shell–Core v2 渲染 / 租约类型与校验器。 |
+| `packages/desktop-core/` | Node-only 的引擎、文档、编辑、预设、配置和导出服务，以及 v2 engine/lease 宿主客户端。 |
 | `scripts/` | 源码固定、构建、候选、打包、依赖和样本脚本。 |
 | `tests/` | 单元、原生、集成、E2E 和研究探针。 |
 
-内部包使用 `workspace:*`。跨包引用通过领域入口完成，最终由 `build:app` 校验契约版本、原生 ready 版本和 package exports。
+内部包使用 `workspace:*`。跨包引用通过领域入口完成，最终由 `build:app` 校验契约版本、原生 ready 版本和 package exports。`core/` 与 `lib/` 子模块尚未纳入产品构建；它们的 CMake 构建与测试在各自的 CI 工作流中运行。
 
 ## CI
 
-PR 和 `main` 推送执行 Ubuntu JavaScript 快检：冻结安装后运行 `pnpm ci:check`。`v*` 标签或手动触发执行 macOS ARM64 smoke：构建并冻结 candidate，准备 Electron 和固定 RAW，再运行 `macos-smoke` gate。
+[`ci.yml`](../.github/workflows/ci.yml) 在 PR、`main` 与 `feat/kernel-rpc-gpu-legacy` 推送及手动触发时运行。其 `check` job 在 Ubuntu 24.04 与 Windows 上运行 `pnpm ci:check`；Windows 的 `render-v2-gui` job 准备 Electron、构建渲染器，并依次运行 `verify:render-v2-gui`、`verify:render-v2-canvas` 与 `verify:render-v2-preview`。
+
+按路径过滤的工作流在 Ubuntu 与 Windows 上构建并测试子模块原型。[`core-rpc.yml`](../.github/workflows/core-rpc.yml) 运行 Core 的 CMake/CTest、Ubuntu ASan+UBSan job 和 Node 跨语言 JSONL 契约检查；[`lib-kernel.yml`](../.github/workflows/lib-kernel.yml) 运行 Libs 的 shared 开 / 关两套 CTest、来源核验和 Ubuntu ASan+UBSan job。[`dco.yml`](../.github/workflows/dco.yml) 检查 PR 签署，`v*` 标签或手动触发则执行 macOS ARM64 [`macos-smoke.yml`](../.github/workflows/macos-smoke.yml)：构建并冻结 candidate，准备 Electron 和固定 RAW，再运行 `macos-smoke` gate。
 
 CI 不构建 DMG、不发布 Release。工作流配置、本地开发构建、安装包和人工可见验收分别判定；远端未实际执行前，不得把配置存在当作通过证据。
 

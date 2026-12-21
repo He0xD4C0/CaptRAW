@@ -114,22 +114,28 @@ For direct debugging, run `pnpm test:e2e:dev`. Those results are marked as candi
 
 Background E2E runs in a hidden, non-focusable Electron window. Passing control, screenshot, and pixel checks does not mean a user has completed visible-window acceptance, cross-machine installation, or Gatekeeper acceptance. Test evidence is written under `artifacts/`. Fixture authorization and SHA-256 records are listed in the [fixture manifest](tests/fixtures/fixtures.json).
 
+Hidden Electron renderer checks for the opt-in v2 preview path also use synthetic bridge/fetch data rather than the native engine. With Electron and the renderer built, run `pnpm verify:render-v2-gui`, `pnpm verify:render-v2-canvas`, and `pnpm verify:render-v2-preview`.
+
 ## Repository layout
 
 | Path | Responsibility |
 |---|---|
-| `native/` | Headless C++ core, upstream patches, native interfaces, and test resources. |
-| `apps/desktop/` | React workbench, Electron main/preload, and Vite configuration. |
-| `packages/contracts/` | Cross-process contracts, parameter validation, presets, and synchronization types. |
-| `packages/desktop-core/` | Node-only engine, document, editing, preset, profile, and export services. |
+| `native/` | Headless C++ core used by the current macOS product, upstream patches, native interfaces, and test resources. |
+| `core/` | `captraw-core` submodule: Core engine-process and protocol-v2 prototypes, scheduler/lease/budget code, and stdio probes. |
+| `lib/` | `captraw-libs` submodule: portable `libcaptraw-kernel`, module and provider prototypes, and provenance tools. |
+| `apps/desktop/` | React workbench, Electron main/preload, optional v2 bridge, and Vite configuration. |
+| `packages/contracts/` | Cross-process contracts, parameter validation, presets, synchronization types, and Shell–Core v2 render/lease types and validators. |
+| `packages/desktop-core/` | Node-only engine, document, editing, preset, profile, and export services plus v2 engine/lease host clients. |
 | `scripts/` | Source pinning, builds, candidates, packaging, dependencies, and fixture scripts. |
 | `tests/` | Unit, native, integration, E2E, and research probes. |
 
-Internal packages use `workspace:*`. Cross-package imports go through domain entry points, and `build:app` validates contract versions, native ready versions, and package exports.
+Internal packages use `workspace:*`. Cross-package imports go through domain entry points, and `build:app` validates contract versions, native ready versions, and package exports. The `core/` and `lib/` submodules are not yet part of the product build; their CMake builds and tests run in their own CI workflows.
 
 ## CI
 
-Pull requests and pushes to `main` run the Ubuntu JavaScript check suite: a frozen install followed by `pnpm ci:check`. A `v*` tag or manual run executes the macOS ARM64 smoke workflow: build and freeze a candidate, prepare Electron and the fixed RAW fixture, then run the `macos-smoke` gate.
+[`ci.yml`](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and `feat/kernel-rpc-gpu-legacy`, and manual dispatch. Its `check` job runs `pnpm ci:check` on Ubuntu 24.04 and Windows; its Windows `render-v2-gui` job prepares Electron, builds the renderer, and runs `verify:render-v2-gui`, `verify:render-v2-canvas`, and `verify:render-v2-preview`.
+
+Path-filtered workflows build and test the submodule prototypes on Ubuntu and Windows. [`core-rpc.yml`](.github/workflows/core-rpc.yml) runs Core CMake/CTest, an Ubuntu ASan+UBSan job, and the Node cross-language JSONL contract check. [`lib-kernel.yml`](.github/workflows/lib-kernel.yml) runs Libs CTest with shared libraries off and on, provenance checks, and an Ubuntu ASan+UBSan job. [`dco.yml`](.github/workflows/dco.yml) checks pull-request signoff, and a `v*` tag or manual run executes the macOS ARM64 [`macos-smoke.yml`](.github/workflows/macos-smoke.yml) workflow: build and freeze a candidate, prepare Electron and the fixed RAW fixture, then run the `macos-smoke` gate.
 
 CI does not build a DMG or publish a release. Workflow configuration, local development builds, installed packages, and human-visible acceptance are evaluated separately. A workflow definition is not evidence of a successful remote run until that run has actually occurred.
 

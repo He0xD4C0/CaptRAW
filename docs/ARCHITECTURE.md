@@ -1,6 +1,6 @@
 # 目标架构与迁移门槛
 
-> 状态：2026-12-20 批准的重构目标。本文描述要建成的结构和切换门槛，**不代表列出的 Core、Libs、协议 v2 或 GPU 组件已经存在**。现有 macOS 实现仍以 [ENGINE](ENGINE.md) 和源码为准。
+> 状态：2026-12-20 批准的重构目标，2026-12-21 按源码更新进展。本文描述要建成的结构和切换门槛，是否达标仍以源码、测试与验证记录为准。当前源码已包含 `core/`（`captraw-core`）与 `lib/`（`captraw-libs`）子模块原型、`packages/contracts/render-v2.ts` 及可选的 Shell–Core v2 路径（见 [PROTOCOL-V2](PROTOCOL-V2.md)、[REPO-SPLIT](REPO-SPLIT.md)、[GPU-RESEARCH](GPU-RESEARCH.md)）；macOS 产品构建仍默认旧 native v1 与 legacy UI，GPU `auto` 未启用。发布产品行为仍以 [ENGINE](ENGINE.md) 和源码为准。
 
 > **2026-12-20 路线纠正（用户要求）**：不再以“给固定版 ART 打补丁/维护 compat 层”推进新功能。固定版 ART 的相关源码要直接纳入 `core/` 或 `lib/`，大幅精简、改写、重构为我们的 Core 与 Lib 自有实现；不要求保留上游 GUI、全局状态或原目录结构，保留上游版权、许可证与来源哈希。此前本轮新增的 `native/compat`、headless patch 接线和 DCP patch 已回滚。下文关于 `core/legacy/patches` 保留/迁移/逐步删除的描述仅指旧 native 的临时状态，不再是新增功能的做法。
 
@@ -28,7 +28,7 @@ Libs (lib/ 子模块：libcaptraw-kernel 单内核 + 按需模块 DSO)
 | `captraw-core` | 引擎进程、协议 schema 与生成类型、会话/作业/租约/预算、XMP 与导出事务 | 能独立 CMake 构建和跑 CTest；处理版本 `ENGINE_VERSION` 独立递增 |
 | `captraw-libs` | 内核、CPU/GPU 后端、算子、解码/色彩/DCP/编码 provider、直接导入并精简重构的 ART 源码、上游来源清单 | 不依赖 Shell；每个模块有 manifest、ABI 主版本和许可证；不照搬上游目录结构或 GUI |
 
-根 `captraw.lock.json` 目标固定 Core/Libs 的提交、协议 major、C ABI major、预编译产物（含 URL、字节数、SHA-256）和第三方声明哈希；2026-12-20 的 schemaVersion 2 校验器已实现字段与本地核验（见 [LOCK-SCHEMA](LOCK-SCHEMA.md)），真实锁尚待回填。Shell 的 `pnpm fetch:native` **待新增**，目标按该清单取预编译产物；模型资产与引擎二进制分包。任何不一致应在构建/启动前报错，不静默回退到不匹配的版本（下载与启动握手尚未实现）。
+根 `captraw.lock.json` 目标固定 Core/Libs 的提交、协议 major、C ABI major、预编译产物（含 URL、字节数、SHA-256）和第三方声明哈希；`scripts/captraw-lock.mjs` 已实现 schemaVersion 2 字段与本地产物核验，`scripts/fetch-native.mjs` 与 `pnpm fetch:native` 已实现按锁从 HTTPS 取件、SHA-256/字节核验、内容寻址缓存、离线复用与 staging 原子安装（见 [LOCK-SCHEMA](LOCK-SCHEMA.md)）。仓库仍没有真实 `captraw.lock.json`；应用运行握手与真实发布验证尚未实现，不能把脚本能力当作已发布的锁定产物。
 
 ## Shell–Core v2：意图与租约
 
