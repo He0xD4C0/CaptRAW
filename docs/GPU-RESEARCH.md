@@ -407,3 +407,8 @@
 ## 27. D3D11 Session 实际内存统计（新 Goal Round33）
 
 - 新查询sessionDeviceBufferBytes/sessionStagingBufferBytes揭示实际驻留：device三结构化buffer+三常量buffer，host staging只读回缓冲；provider smoke精确验证cap65536(3,145,856+1,048,576B)、budget64(3,200+1,024B)、未分配/null0。GTX1070 4097 bad=0 rc0 0warnings，WSL19/19 0warnings。为资源分级提供真实占用数据，未接上层自动预算调度。
+
+
+## 28. Session 总设备/host内存预算（新 Goal Round34）
+
+- SessionOptions增maxTotalDeviceBytes/maxTotalHostBytes（0禁用额外总量），ensureCapacity按实际device/host公式在分配前检查，超限BudgetExceeded保留既有资源不写输出。GTX1070 provider smoke覆盖cap65536精确总量允许、70000扩容拒绝/旧容量保持/输出不变、初始设备或host过小拒绝，4097 bad=0 rc0 0warnings；WSL19/19。总CHECK82,076。未接上层自动调度。

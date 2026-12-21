@@ -465,3 +465,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round33：D3D11 Session内存统计
 
 - sessionDeviceBufferBytes/sessionStagingBufferBytes；Win provider精确断言4097 bad=0 rc0 0warnings；WSL19/19 0warnings。总CHECK82,076，未接自动调度。
+
+
+### 新 Goal Round34：Session总预算
+
+- maxTotalDeviceBytes/maxTotalHostBytes分配前检查；Win provider 4097 bad=0 rc0 0warnings覆盖扩容拒绝；WSL19/19 0warnings；总CHECK82,076。
