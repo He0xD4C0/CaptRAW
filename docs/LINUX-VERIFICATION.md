@@ -236,3 +236,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
   - captraw-core run [50723569429](https://github.com/He0xD4C0/captraw-core/actions/runs/50723569429)，head `2647c6af1f12fe0535421f8904bc6d363a87335f`：`ubuntu-latest Release` success；`windows-latest Release` success；`Ubuntu GCC ASan+UBSan` success。此前核心 push run也 success。
   - captraw-libs run [50723576065](https://github.com/He0xD4C0/captraw-libs/actions/runs/50723576065)，head `c56ee19cace51a605b33e754cbf74d5ab379c6ed`：`windows-latest shared=OFF/ON` success、`ubuntu-latest shared=OFF/ON` success、`Ubuntu GCC ASan+UBSan static` success、`ART provenance structural validation` success；三个 push run也 success（含 D3D11 pilot/ABI/硬件CTest commit）。
 - 结束“Actions 远端未运行”的缺口（针对新库独立 CI；旧父仓历史 workflows 未跑）。仍缺：正式 captraw.lock/fetch:native、macOS runner、真实硬件 D3D11 在 CI（本机 opt-in 已测，CI 不注册硬件 CTest）、生产 GPU 后端与发布总验收。
+
+
+### Goal Round 5：D3D11 门槛三连跑稳定
+
+- 可选 CTest脚本扩为连续3次 1M/21阈值运行；本机GTX1070实跑全部通过，mismatch0/maxAbsError0.0234375，speedup P50/P95分别为18.3943×/16.3044×、18.4380×/16.3590×、18.8847×/17.9935×；build 0 warnings、CTest 1/1。仍无通用后端/上传/取消预算接入。
