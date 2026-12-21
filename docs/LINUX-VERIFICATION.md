@@ -639,3 +639,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round62：更新DSO测试后的GPU空闲全量27项
 
 - nvidia-smi0%时Win ON 27/27 0warnings；三D3D11 DSO smoke saturation1970/exposure2342/chmixer137全0fail；三链门槛P50speedup4.419/4.442/4.389×、P954.402/4.043/4.231×，全部通过。
+
+
+### 新 Goal Round63：独立captraw-core WSL回归
+
+- WSL Ubuntu GCC Release临时独立构建submodule core（pin2647c6a）成功0warnings，CTest **22/22**通过、独立于Lib测试。近期Lib/Shell改动无需Core改动；证明当前提交两库可分别构建测试，但并非产品v2 Core渲染器/macOS验收。
