@@ -454,3 +454,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - App改为无条件挂载RenderV2Preview（此前仅active文档时挂载）；组件仍只在captrawV2.status().available为true时渲染，无active文档时“生成 v2 预览”按钮disabled，无session/adjustments时不提交intent；填充当前文档时沿用原行为。生产renderer bundle确认包含Render v2 预览/生成 v2 预览及样式。
 - 真实类型检查/build:ui/全量unit307(289pass/0fail/18skip)通过。尝试以仓库electron-background helper启动隐藏Electron欢迎页并配置fake v2 engine，但Playwright报`Process failed to launch!`且无stderr诊断；直接运行安装的electron.exe --version返回v24.22.0（与锁文件electron45.0.0不一致）。因此不声称任何GUI可见/可访问性树/截图/用户操作E2E结果；无代码绕过/无跳过验证谎报。清理node_modules、dist、.turbo、临时tool与日志。
+
+
+### FrameClient dispose取消竞态修复（新 Goal Round39）
+
+- 审查发现`RenderV2FrameClient.request`只在进入时检查disposed：等待`status()`期间dispose不会阻止后续submit；读取lease期间dispose仍可能返回bundle。修复：status返回后立即复查disposed，抛`RenderV2FrameClient is disposed`且不submit；每个lease字节读取后复查disposed，抛错由现有catch统一尝试ack该终态全部leases，不返回部分bundle。
+- 新测试用deferred status/fetch：status挂起时dispose→reject且submitCalls=0；两lease读取挂起时dispose→reject disposed且两lease各ack一次、不返回字节。源frame-client10/10；真实pnpm typecheck5/5、build:ui成功、unit **309 tests：291pass/0fail/18skip**，清理产物。

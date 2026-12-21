@@ -148,3 +148,32 @@ test('dispose unsubscribes, rejects pending requests, and blocks new work', asyn
   await assert.rejects(client.request(intent(2)), /disposed/);
   client.dispose();
 });
+
+test('dispose while status is pending prevents submit and registers no pending', async () => {
+  const api = new FakeApi();
+  let releaseStatus;
+  api.status = () => new Promise(resolvePromise => { releaseStatus = resolvePromise; });
+  const client = new RenderV2FrameClient(api, async () => new Response(bytes16()));
+  const pending = client.request(intent());
+  await new Promise(resolvePromise => setTimeout(resolvePromise, 5));
+  client.dispose();
+  releaseStatus({available: true, leases: 0});
+  await assert.rejects(pending, /disposed/);
+  assert.equal(api.submitCalls, 0);
+});
+
+test('dispose while reading lease rejects, acknowledges all leases once, and does not return bytes', async () => {
+  const api = new FakeApi();
+  const second = lease({leaseId: 'lease-second', role: 'mask'});
+  api.onSubmit = async value => { api.emit(terminalFor([lease(), second], value.generation)); };
+  let releaseFetch;
+  const client = new RenderV2FrameClient(api, () => new Promise(resolvePromise => {
+    releaseFetch = () => resolvePromise(new Response(bytes16()));
+  }));
+  const pending = client.request(intent());
+  await new Promise(resolvePromise => setTimeout(resolvePromise, 5));
+  client.dispose();
+  releaseFetch();
+  await assert.rejects(pending, /disposed/);
+  assert.deepEqual(api.ackCalls, ['lease-fit-1', 'lease-second']);
+});

@@ -66,6 +66,7 @@ export class RenderV2FrameClient {
   async request(intent: RenderIntentV2): Promise<RenderV2FrameBundle> {
     if (this.disposed) throw new Error('RenderV2FrameClient is disposed');
     const state = await this.api.status();
+    if (this.disposed) throw new Error('RenderV2FrameClient is disposed');
     if (!state.available) throw new Error('Render v2 backend is not configured');
     const key = terminalKey(intent.sessionId, intent.generation, intent.view.kind);
     if (this.pending.has(key)) throw new Error(`Render v2 request already pending: ${key}`);
@@ -90,7 +91,9 @@ export class RenderV2FrameClient {
     const frames: {lease: FrameLeaseV2; bytes: Uint8Array}[] = [];
     try {
       for (const lease of terminal.leases) {
-        frames.push({lease, bytes: await this.readLease(lease)});
+        const bytes = await this.readLease(lease);
+        if (this.disposed) throw new Error('RenderV2FrameClient is disposed');
+        frames.push({lease, bytes});
       }
     } catch (error) {
       await this.acknowledgeLeases(terminal.leases).catch(() => {});

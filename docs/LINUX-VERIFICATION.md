@@ -492,3 +492,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 新增`scripts/verify-render-v2-gui.mjs`与package脚本`verify:render-v2-gui`。脚本要求已装锁依赖/Electron并build:ui，使用仓库内临时userData/lease避免TEMP ACL EPERM，spawn隐藏Electron45(no-sandbox/disable-gpu/remote-debugging-port)，CDP连接后验证欢迎页Render v2预览区域/按钮disabled/canvas可见+非零布局，并在真实renderer执行captrawV2.status→onEvent→submitIntent→publish lease→fetch captraw://lease/lease-fit-1(512字节全3)→ackLease true→status leases0→故意404；只允许故意404对应浏览器日志，其他console/pageerror失败；finally taskkill进程并清理临时目录。
 - 实际运行`node scripts/verify-render-v2-gui.mjs --port 9445` exit0：ok=true，panelVisible/buttonVisible/buttonDisabled/canvasVisible=true，box 321.6×207.4，flow initial leases0、eventCount1 lease-fit-1、beforeAck leases1、http200 bytes512 all3、ack acknowledged true、after leases0、after404 404、pageErrors=[]、expected404Console=[]。安装/Electron/build成功，验证后node_modules/dist/.turbo/temp工具日志清理。仍是隐藏窗口欢迎页/公开preload API，不是活动文档按钮点击/可见桌面截图。
+
+
+### 新 Goal Round39：FrameClient dispose竞态修复
+
+- status等待期dispose不再submit；lease读取期dispose拒bundle并尝试ack全部终态租约。新增2竞态测试源10/10，真typecheck5/5、build:ui、unit309(291pass/18skip)。清理产物。
