@@ -539,3 +539,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 使用esbuild将仓库真实RenderV2FrameClient/decodeRenderV2Lease/createRenderV2ImageData/presentRenderV2Frame打成8.3KB浏览器IIFE；首次通过page.addScriptTag注入被产品CSP `script-src 'self'`拒绝（安全策略正常，不绕过修改CSP或产品代码）；改用Playwright page.evaluate经CDP执行bundle文本。
 - 真实隐藏Electron45 renderer中：fake公开API同步publish→真实RenderV2FrameClient解决事件/renderer fetch32字节RGBA8→真实presentRenderV2Frame→真实HTMLCanvas/2D putImageData；日志顺序严格 `submit → fetch:captraw://lease/lease-fit-1 → ack:lease-fit-1 → put`，ackCount1，canvas4×2，readImageData32字节与输入逐字节exact=true，decodedEncoding rgba8/srgb，listenersAfter=0；脚本exit0。验证的是实际模块代码在真实ChromiumCanvas的绘制/ack顺序/像素，仍使用fake公开API/fetch而非真实bridge/产品Core，也不是React UI按钮用户操作。清理node_modules/dist/.turbo/temp pnpm/日志及临时bundle/脚本。
+
+
+### 新 Goal Round48：真实模块Canvas验证固化并纳入远端CI
+
+- 新增`scripts/verify-render-v2-canvas.mjs`+package `verify:render-v2-canvas`；esbuild JS API内存bundle真实RenderV2FrameClient/decode/createImageData/present（stdin不落临时source），隐藏Electron/CDP page.evaluate执行（不触inline CSP），真实HTMLCanvas 2D put/get读回4×2 RGBA8 32字节，断言log=`submit,fetch:captraw://lease/lease-fit-1,ack:lease-fit-1,put`、ackCount1、exact=true、listenersAfter0并清理进程/目录。
+- 本地`node scripts/verify-render-v2-canvas.mjs --port 9455` exit0 ok=true。`.github/workflows/ci.yml` render-v2-gui job新增该步骤；远端run `50755559555` 三jobs全success（Hidden Electron v2 preview and lease flow、Windows JS、Ubuntu JS），远程日志确认canvas断言通过。仍fake captrawV2/fetch+真实模块/Canvas，不是React UI按钮/真实bridge/真实产品Core。
