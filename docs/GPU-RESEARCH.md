@@ -442,3 +442,8 @@
 ## 34. 三算子常驻链 saturation→chmixer→exposure（新 Goal Round44）
 
 - 同Session新midSrv视图，三dispatch链sat.output→chmixer.outputSrv/mid→exposure.midSrv/output，一次输入上传+一次读回，复用cbs/mid无额外显存buffer。GTX1070 provider smoke4097正确性：CPU sat+matrix+×2参考容差0.1、alpha精确、非法EV不写，bad=0 rc0 0warnings；WSL19/19 0warnings。总CHECK82,160；无该三链benchmark/性能门/fallback/DSO。
+
+
+## 35. 三算子链 CPU 回退（新 Goal Round45）
+
+- saturationChmixerExposureWithFallback完成GPU优先/恢复类错误CPU暂存/取消超时非法不回退；WSL stub真实Unsupported→CPU回退数值位一致/alpha/非法EV不写；Windows GTX1070 provider smoke GPU成功usedGpu=true与CPU参考一致、非法EV不写，4097 bad=0 rc0 0warnings，WSL19/19 0warnings，总CHECK82,160。未接DSO/性能门/产品默认。

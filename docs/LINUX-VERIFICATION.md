@@ -523,3 +523,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round44：三算子常驻链
 
 - saturationChmixerExposureSession新增；Win provider4097 bad=0 rc0 0warnings；WSL19/19 0warnings；总CHECK82,160。无benchmark/性能门/fallback/DSO。
+
+
+### 新 Goal Round45：三链CPU fallback
+
+- saturationChmixerExposureWithFallback；WSL stub CPU路径与Win provider GPU成功均通过，Win4097 bad=0 rc0 0warnings/WSL19/19 0warnings，总CHECK82,160。
