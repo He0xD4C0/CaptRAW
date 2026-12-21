@@ -582,3 +582,6 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round53：RenderV2Preview ack期间切换会话防旧帧回绘
 
 - callback在ack完成后复查req，旧请求抛取消，presenter不putImageData；typecheck5/5/build:ui/unit313(295pass/18skip)。无活动文档按钮环境，未直接执行该竞态组件测试，仅代码审查+构建/回归，不冒充GUI E2E。
+
+
+- Round53远端：JavaScript checks run `50758447912` 三jobs success（Ubuntu/Windows JS、Hidden Electron）。该远端仅证明构建/类型/既有回归，不等于活动文档组件竞态直接E2E。
