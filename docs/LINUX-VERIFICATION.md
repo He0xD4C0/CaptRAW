@@ -251,3 +251,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round 7：D3D11 provider 取消/超时边界验证
 
 - `captraw_d3d11` 公开 `saturationRgbaf32Ex` 与 Cancelled/Timeout；边界检查（创建前/Dispatch前/Map后复制前），timeout0禁用，取消不复制部分输出但不强制preempt GPU。硬件smoke扩取消/超时用例通过、bad=0、MSVC /W4 0 warnings、CTest1/1。未做per-tile中断、状态化资源/预算/module。
+
+
+### Goal Round 8：D3D11 provider 非 Windows stub
+
+- 新增仅在非WIN32构建的 `captraw_d3d11_saturation_stub_smoke` 并注册CTest：验证静态库在Linux编译、InvalidArgument/预取消Cancelled/合法请求UnsupportedPlatform且不写输出。WSL GCC15 Release构建0 warnings、Lib CTest **19/19**（新增stub smoke无CAPTRAW_CHECK，总checks仍77,719）。未影响Windows硬件provider；生产后端/DSO仍未做。
