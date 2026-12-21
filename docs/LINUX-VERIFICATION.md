@@ -246,3 +246,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round 6：D3D11 provider 静态库与硬件 smoke
 
 - 新增 `captraw_d3d11`（header `captraw/d3d11.hpp`，src `d3d11_saturation.cpp`，C++17静态库，Windows真实D3D11硬件compute，其它平台stub UnsupportedPlatform）；函数校验null/空/非有限参数与基础重叠区间，alpha保留。`captraw_d3d11_saturation_provider_smoke`（仅WIN32硬件选项）4097像素对CPU参考bad=0、参数错误拒绝；MSVC0 warnings、CTest1/1通过。未接模块/取消/超时/预算/多算子链/生产性能；provider创建资源每次调用，pilot保留常驻测量。
+
+
+### Goal Round 7：D3D11 provider 取消/超时边界验证
+
+- `captraw_d3d11` 公开 `saturationRgbaf32Ex` 与 Cancelled/Timeout；边界检查（创建前/Dispatch前/Map后复制前），timeout0禁用，取消不复制部分输出但不强制preempt GPU。硬件smoke扩取消/超时用例通过、bad=0、MSVC /W4 0 warnings、CTest1/1。未做per-tile中断、状态化资源/预算/module。
