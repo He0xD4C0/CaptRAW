@@ -427,3 +427,8 @@
 ## 31. chmixer DSO 布局/重叠/逐行取消验证（新 Goal Round41）
 
 - chmixer module smoke增至137checks/0fail：带stride padding子ROI仅处理输入ROI像素并保持外部sentinel；CPU权威矩阵匹配；in-place；非相同重叠拒绝不改数据；第二行取消不写输出。build0warnings，总CHECK82,160。仅测试覆盖增强，不改算法/性能。
+
+
+## 32. 扩展测试后的全量26项与链门复测（新 Goal Round42）
+
+- 外部GPU约29%时Windows ON全量 **26/26、0warnings**，包含扩展137-check chmixer module layout/cancel smoke。saturation→chmixer正式门三连：0mismatch/maxAbs0.01171875；GPU P50 9.3614/10.6376/9.5037ms；speedup P50 3.4898×/3.0936×/3.3628×、P95 3.1255×/2.9047×/3.1779×，全部thresholdPassed=true。远端captraw-libs run50753436874六个jobs success，CaptRAW run50753443911三jobs success（隐藏Electron GUI/协议再次success）。
