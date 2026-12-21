@@ -2,7 +2,8 @@ import { readFileSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
-const root = new URL('../', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
 const samples = JSON.parse(readFileSync(`${root}tests/fixtures/fixtures.json`, 'utf8'));
 const { values: { only } } = parseArgs({ options: { only: { type: 'string' } } });
 if (only !== undefined && !samples.some(sample => sample.name === only)) {
