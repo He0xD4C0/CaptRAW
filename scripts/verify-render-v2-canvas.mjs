@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 CaptRAW Contributors
+//
+// Bundles the actual renderer frame client/decoder/presentation modules in
+// memory and executes them in a real hidden Electron renderer against a real
+// HTMLCanvasElement. Uses fake captrawV2/fetch transport, not the real bridge.
+import {build} from 'esbuild';
+import {spawn,spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {mkdir,rm} from 'node:fs/promises';
+import {dirname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from '@playwright/test';
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const electron=resolve(root,'node_modules/electron/dist/electron.exe');
+if(!existsSync(electron)||!existsSync(resolve(root,'apps/desktop/dist/renderer/index.html'))){
+  throw new Error('Run pnpm install, pnpm prepare:electron and pnpm build:ui before this check');
+}
+const portIndex=process.argv.indexOf('--port');
+const port=portIndex>=0?Number(process.argv[portIndex+1]):9450;
+if(!Number.isInteger(port)||port<1024||port>65000)throw new Error('invalid --port');
+const bundle=await build({
+  stdin:{contents:[
+    "import {RenderV2FrameClient} from './apps/desktop/src/lib/renderV2FrameClient';",
+    "import {decodeRenderV2Lease,createRenderV2ImageData,presentRenderV2Frame} from './apps/desktop/src/lib/renderV2LeaseImage';",
+    'globalThis.__renderV2CanvasTest={RenderV2FrameClient,decodeRenderV2Lease,createRenderV2ImageData,presentRenderV2Frame};',
+  ].join('\n'),resolveDir:root,loader:'ts'},
+  bundle:true,write:false,format:'iife',platform:'browser',
+});
+const source=bundle.outputFiles[0].text;
+const userData=resolve(root,`.captraw-canvas-verify-${process.pid}`);
+await mkdir(userData);
+const env={...process.env,CAPTRAW_E2E_BACKGROUND:'1',CAPTRAW_E2E_USER_DATA:userData};
+delete env.ELECTRON_RUN_AS_NODE;
+const child=spawn(electron,['--no-sandbox','--disable-gpu',`--remote-debugging-port=${port}`,'.'],
+  {cwd:root,env,detached:true,stdio:'ignore'});
+child.unref();
+let browser,code=1;
+try{
+  let ready=false;
+  for(let attempt=0;attempt<80;attempt++){
+    try{if((await fetch(`http://127.0.0.1:${port}/json/version`)).ok){ready=true;break;}}catch{}
+    await new Promise(resolvePromise=>setTimeout(resolvePromise,250));
+  }
+  if(!ready)throw new Error('Electron CDP endpoint did not become ready');
+  browser=await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  let page;
+  for(let attempt=0;attempt<80&&!page;attempt++){
+    page=browser.contexts().flatMap(context=>context.pages()).find(candidate=>candidate.url().includes('captraw://app'));
+    if(!page)await new Promise(resolvePromise=>setTimeout(resolvePromise,250));
+  }
+  if(!page)throw new Error('captraw://app page did not appear');
+  await page.getByRole('heading',{name:'从光线，开始。'}).waitFor({timeout:30000});
+  await page.evaluate(source);
+  const result=await page.evaluate(async()=>{
+    const mod=globalThis.__renderV2CanvasTest,log=[],acks=[];
+    const bytes=new Uint8Array(32);
+    for(let i=0;i<32;++i)bytes[i]=i%4===3?255:(i*7+3)&255;
+    const lease={leaseId:'lease-fit-1',sessionId:'session-ui-1',generation:1,kind:'fit',
+      role:'base',x:0,y:0,width:4,height:2,rowBytes:16,encoding:'rgba8',colorSpace:'srgb'};
+    const listeners=new Set();
+    const api={
+      async status(){return {available:true,leases:0};},
+      onEvent(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+      async submitIntent(intent){
+        log.push('submit');
+        for(const listener of [...listeners])listener({event:'render.terminal',
+          sessionId:intent.sessionId,generation:intent.generation,jobId:'job-1',
+          kind:'fit',fullWidth:4,fullHeight:2,leases:[lease]});
+        return {sessionId:intent.sessionId,generation:intent.generation,artProfile:''};
+      },
+      async ackLease(record){log.push(`ack:${record.leaseId}`);acks.push(record);
+        return {leaseId:record.leaseId,acknowledged:true};},
+    };
+    const client=new mod.RenderV2FrameClient(api,async url=>{
+      log.push(`fetch:${url}`);return new Response(bytes.slice());
+    });
+    const frame=await client.request({sessionId:'session-ui-1',generation:1,
+      adjustments:{exposure:0.25},view:{kind:'fit'},displayColorSpace:'srgb'});
+    const canvas=document.createElement('canvas'),real=canvas.getContext('2d');
+    const target={
+      get width(){return canvas.width;},set width(v){canvas.width=v;},
+      get height(){return canvas.height;},set height(v){canvas.height=v;},
+      getContext(){return {putImageData(image,x,y){log.push('put');real.putImageData(image,x,y);}};},
+    };
+    await mod.presentRenderV2Frame(frame,target,async value=>{await client.acknowledge(value);});
+    const read=real.getImageData(0,0,4,2);
+    let exact=read.data.length===bytes.length;
+    for(let i=0;i<bytes.length&&exact;++i)if(read.data[i]!==bytes[i])exact=false;
+    const decoded=mod.decodeRenderV2Lease(lease,bytes);
+    client.dispose();
+    return {log,ackCount:acks.length,bytesLength:frame.leases[0].bytes.length,
+      width:canvas.width,height:canvas.height,exact,readLength:read.data.length,
+      decodedEncoding:decoded.encoding,decodedColorSpace:decoded.colorSpace,
+      listenersAfter:listeners.size};
+  });
+  const expected=['submit','fetch:captraw://lease/lease-fit-1','ack:lease-fit-1','put'];
+  const ok=JSON.stringify(result.log)===JSON.stringify(expected)&&
+    result.ackCount===1&&result.bytesLength===32&&result.width===4&&result.height===2&&
+    result.exact===true&&result.readLength===32&&result.decodedEncoding==='rgba8'&&
+    result.decodedColorSpace==='srgb'&&result.listenersAfter===0;
+  console.log(JSON.stringify({ok,result},null,2));
+  if(ok)code=0;
+}catch(error){
+  console.error(`verify-render-v2-canvas: ${String(error)}`);
+}finally{
+  if(browser)await browser.close().catch(()=>{});
+  if(process.platform==='win32')spawnSync('taskkill',['/F','/T','/PID',String(child.pid)],{stdio:'ignore'});
+  else try{child.kill('SIGTERM');}catch{}
+  await new Promise(resolvePromise=>setTimeout(resolvePromise,500));
+  await rm(userData,{recursive:true,force:true});
+}
+process.exitCode=code;

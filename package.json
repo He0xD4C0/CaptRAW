@@ -43,6 +43,7 @@
     "test:e2e:dev": "pnpm prepare:electron && pnpm build:ui && node scripts/test-suite.mjs run e2e.smoke --dev-unverified",
     "test:e2e:performance": "pnpm prepare:electron && CAPTRAW_E2E_PERF_BUDGET_MS=5000 node scripts/test-suite.mjs run e2e.smoke",
     "verify:render-v2-gui": "node scripts/verify-render-v2-gui.mjs",
+    "verify:render-v2-canvas": "node scripts/verify-render-v2-canvas.mjs",
     "build:xmp": "node scripts/build-xmp.mjs"
   },
   "devDependencies": {

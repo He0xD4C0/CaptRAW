@@ -77,3 +77,5 @@ jobs:
         run: pnpm build:ui
       - name: Verify hidden Electron v2 panel and IPC lease flow
         run: pnpm verify:render-v2-gui
+      - name: Verify real renderer frame client and canvas pixels
+        run: pnpm verify:render-v2-canvas
