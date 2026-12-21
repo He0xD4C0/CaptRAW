@@ -412,3 +412,8 @@
 ## 28. Session 总设备/host内存预算（新 Goal Round34）
 
 - SessionOptions增maxTotalDeviceBytes/maxTotalHostBytes（0禁用额外总量），ensureCapacity按实际device/host公式在分配前检查，超限BudgetExceeded保留既有资源不写输出。GTX1070 provider smoke覆盖cap65536精确总量允许、70000扩容拒绝/旧容量保持/输出不变、初始设备或host过小拒绝，4097 bad=0 rc0 0warnings；WSL19/19。总CHECK82,076。未接上层自动调度。
+
+
+## 29. Windows全量性能门恢复通过（新 Goal Round35）
+
+- 外部GPU占用降至约36%时重跑Windows MSVC ON全量：**25/25 CTest通过、0 warnings**（含chmixer provider/module、session内存统计与总量预算、fallback断言）。饱和pilot三连：0 mismatch/maxAbs0.0234375，gpu P50 2.48–2.85ms，speedup P50 10.62–12.11×/P95 9.13–9.28× thresholdPassed=true。session saturation三连：0mismatch/maxAbs0.0234375，gpu P50约9.01–9.11ms，speedup P50 3.27–3.31×/P95 3.11–3.13×通过。saturation→exposure常驻链三连：0mismatch/maxAbs0.046875，gpu P50约8.73–8.96ms，speedup P50 3.37–3.44×/P95 3.03–3.15×通过。chmixer单算子/exposure单算子仍仅研究负结果未注册门；新chmixer链benchmark在先前98%争用数据不作本征结论。

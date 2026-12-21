@@ -470,3 +470,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round34：Session总预算
 
 - maxTotalDeviceBytes/maxTotalHostBytes分配前检查；Win provider 4097 bad=0 rc0 0warnings覆盖扩容拒绝；WSL19/19 0warnings；总CHECK82,076。
+
+
+### 新 Goal Round35：Windows ON全量25/25恢复通过
+
+- 外部GPU36%时重跑：25/25 CTest、0warnings。pilot三连P50 speedup10.62–12.11×/P959.13–9.28×；session saturation三连3.27–3.31×/3.11–3.13×；saturation→exposure链三连3.37–3.44×/3.03–3.15×，全部0 mismatch且thresholdPassed=true。显式确认chmixer新增代码未回归既有硬件门槛；单算子chmixer/exposure仍不注册性能门。
