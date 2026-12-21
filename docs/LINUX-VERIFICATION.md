@@ -619,3 +619,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round58：GPU空闲全量27项实测
 
 - 本机nvidia-smi 0%时Windows ON 27/27 0warnings；sat→exposure三连P50speedup3.931–4.020×，sat→chmixer 4.189–4.327×，triple-chain 4.362–4.482×，P95最低3.778×，全部thresholdPassed/mismatch0。另将并行留下的4份状态文档按源码事实核对后独立提交（README/README_ZH/ARCHITECTURE/PROTOCOL-V2），未覆盖丢弃。
+
+
+### 新 Goal Round59：Rec709非有限/HDR/负值边界单测
+
+- lease-image新增NaN/+Inf/负值/HDR测试；源lease+frame-client23/23通过（仅Node源测试；无新依赖安装）。

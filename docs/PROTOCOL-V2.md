@@ -511,3 +511,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### React预览组件覆盖四种显示空间（新 Goal Round57）
 
 - 真实RenderV2Preview组件脚本同root顺序切换default srgb→display-p3→display-p3-linear→rec709-linear，fake API按intent返回相应rgba8或rgba16float-le租约；每次canvas key重建，context均display-p3/float16（sRGB为srgb），实际按钮click后linear/Rec709读回与OETF/matrix期望容差匹配，alert null、每空间仅新session submit/ack日志，exit0 ok=true。调试仅修测试linear帧从8half增为16half匹配4×1声明（组件正确展示长度16 vs expected32 alert，不掩盖长度校验）。组件本身无新改动。
+
+
+### rec709-linear非有限与扩展值边界（新 Goal Round59）
+
+- 新单测覆盖rec709-linear半浮点NaN、+Inf、负值、HDR>1：NaN经矩阵传播到RGB、+Inf乘积保留Inf、负值和>1输出不裁切并按扩展OETF编码、alpha恒1。源lease-image+frame-client **23/23通过**；本轮未安装前端依赖，未宣称新跑全量unit/Electron。

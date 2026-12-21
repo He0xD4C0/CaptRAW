@@ -113,6 +113,29 @@ test('rec709-linear converts primaries to Display-P3 before transfer', () => {
   assert.deepEqual(Array.from(decoded.data), Array.from(expected));
 });
 
+test('rec709-linear propagates non-finite values and preserves extended negative/HDR RGB', () => {
+  const values = new Float16Array([NaN, 0, 0, 1, Infinity, 0, 0, 1, -0.5, 0, 0, 1, 2, 0, 0, 1]);
+  const bytes = new Uint8Array(32);
+  const view = new DataView(bytes.buffer);
+  new Uint16Array(values.buffer).forEach((bits, index) => view.setUint16(index * 2, bits, true));
+  const decoded = decodeRenderV2Lease(half({width: 4, height: 1, rowBytes: 32,
+    colorSpace: 'rec709-linear'}), bytes);
+  assert.equal(decoded.colorSpace, 'display-p3');
+  assert.equal(decoded.data[3], 1);
+  assert.equal(decoded.data.subarray(0, 3).every(Number.isNaN), true);
+  assert.equal(decoded.data[7], 1);
+  assert.deepEqual(Array.from(decoded.data.subarray(4, 7)), [Infinity, Infinity, Infinity]);
+  for (const index of [8, 9, 10]) {
+    assert.equal(Number.isFinite(decoded.data[index]), true);
+    assert.equal(decoded.data[index] < 0, true);
+  }
+  assert.equal(decoded.data[11], 1);
+  assert.equal(decoded.data[12] > 1, true);
+  assert.equal(decoded.data[13] > 0, true);
+  assert.equal(decoded.data[14] > 0, true);
+  assert.equal(decoded.data[15], 1);
+});
+
 test('float decode preserves non-finite half values without clamping', () => {
   const bytes = new Uint8Array(8);
   const view = new DataView(bytes.buffer);
