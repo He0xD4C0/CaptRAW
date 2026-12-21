@@ -644,3 +644,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round63：独立captraw-core WSL回归
 
 - WSL Ubuntu GCC Release临时独立构建submodule core（pin2647c6a）成功0warnings，CTest **22/22**通过、独立于Lib测试。近期Lib/Shell改动无需Core改动；证明当前提交两库可分别构建测试，但并非产品v2 Core渲染器/macOS验收。
+
+
+### 新 Goal Round64：本地完整CI与三个隐藏Electron验证同轮通过
+
+- 安装锁依赖后`pnpm ci:check` **7/7 tasks成功**，unit **314 tests：296 pass/0fail/18skip**（含Round59 Rec709非有限/HDR边界）。`pnpm prepare:electron`、`pnpm build:ui`成功；随后本机运行`pnpm verify:render-v2-gui =>0`、`node scripts/verify-render-v2-canvas.mjs =>0`、`node scripts/verify-render-v2-preview-component.mjs =>0`。真实模块Canvas四空间与真实React按钮success/race/failure/retry/p3/linear/rec709全通过。仍隐藏测试/fake transport，不是活动RAW App/macOS。清理依赖/dist/.turbo/临时日志。
