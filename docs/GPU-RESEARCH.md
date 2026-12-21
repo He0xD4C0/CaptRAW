@@ -303,3 +303,10 @@
 ## 8. Goal Round28：D3D11 持久 Session 与端到端吞吐
 
 - 新增 `captraw_d3d11` Session/SessionOptions API 与显式显存预算；`captraw_d3d11_session_bench` 测量每次调用上传+compute+读回，而非只测常驻缓冲区域。真实 GTX1070、1,048,576 pixels/21样本、连续3次 `--require-threshold` 均通过：0 mismatch/maxAbs0.0234375；CPU P50/P95 29.53/30.30ms、29.63/34.63ms、29.62/30.69ms；GPU 7.85/8.42ms、8.30/9.31ms、8.31/10.95ms；speedup P50 **3.76×/3.57×/3.56×**、P95 **3.60×/3.72×/2.80×**（门槛1.5×）。常驻 pilot 16–19× 对照显示上传/读回占主要耗时；当前仍为单算子会话 gate，未接产品Shell/多算子链/预算压力与跨硬件。
+
+
+## 9. D3D11 饱和度按需模块（DSO）与边界
+
+- WIN32 新增 `captraw_saturation_d3d11_module.dll`（模块 identity `captraw.modules.saturation.d3d11` v1，operator `captraw.saturation` 声明 `CAPTRAW_BACKEND_D3D11`/flag）。ROI RGB32F（stride/padding）→互斥保护单例持久Session→成功才写回；支持0字节位精确identity（含非有限）、8字节与默认sRGB行20字节参数，自定义亮度行/非有限/取消/非法参数不写输出。
+- 真实硬件 `captraw_d3d11_saturation_module_hardware`：**1585 checks / 0 failures**；全量ON CTest **22/22**（4个硬件门+18常规）、MSVC `/W4` 0 warnings，CHECK总数 **79,304**。
+- 卸载边界：D3D11 COM资源不能在 `FreeLibrary` loader lock 的静态析构释放（实测挂起）；当前会话有意进程生命周期保留，重复load/unload每副本保留一个GPU会话直到进程退出，无ABI shutdown hook。该模块仍为opt-in单算子DSO，不自动选择/不启默认，未接Shell/多算子链/预算压力/跨硬件产品验收。

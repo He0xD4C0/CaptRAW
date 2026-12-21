@@ -272,3 +272,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### D3D11 Session 端到端硬件 gate
 
 - `captraw_d3d11_session_bench` 用持久会话含每次输入上传/输出读回，可选CTest `captraw_d3d11_session_hardware` 按4097 smoke+1M/21三连门槛；GTX1070本机全过（0 mismatch/maxAbs0.0234375），CPU约29.5–29.6ms/GPU约7.85–8.31ms P50，speedup P503.56–3.76×/P952.80–3.72×，MSVC0warnings。已记录到GPU-RESEARCH §8。
+
+
+### D3D11 saturation DSO 与全量硬件测试
+
+- WIN32新增 `captraw_saturation_d3d11_module` 与可选 `captraw_d3d11_saturation_module_hardware`；前者backend D3D11且仅默认sRGB行，后者GTX1070硬件1585 checks/0failures。修复两处实测问题：静态析构在FreeLibrary loader lock释放COM导致挂起→改为进程生命周期会话（记录每副本泄漏限制）；错格式测试buffer stride使先报INVALID_BUFFER→用合法RGBA buffer验证UNSUPPORTED_FORMAT。全量ON CTest22/22 0warnings（4硬件门+18默认），显式CHECK 79,304；WSL非Windows19/19且DSO仅WIN32不构建。
