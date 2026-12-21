@@ -261,3 +261,87 @@ test('missing target/invalid lock fail before any fetch; CLI reports usage statu
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /fetch-native:/);
 });
+
+test('withModelPacks fetches, caches and offline-installs lock model packs', async t => {
+  const nativeSpec = {path: 'engine.bin', body: 'native'};
+  const f = await fixture(t, [nativeSpec]);
+  const modelSpec = {body: 'model-pack-bytes'};
+  const modelUrl = 'https://example.invalid/segmentation-small.tar.zst';
+  const lockPath = join(f.root, 'captraw.lock.json');
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'));
+  lock.modelPacks = [{id: 'segmentation-small', url: modelUrl,
+    bytes: modelSpec.body.length, sha256: sha(Buffer.from(modelSpec.body))}];
+  await writeFile(lockPath, JSON.stringify(lock));
+  const nativeByUrl = new Map(f.files.map((entry, index) => [entry.url, [nativeSpec][index]]));
+  const fetchImpl = async url => {
+    if (url === modelUrl) return responseFor(modelSpec);
+    return responseFor(nativeByUrl.get(url));
+  };
+  const first = await fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: f.outDir, fetchImpl, withModelPacks: true, log: () => {}});
+  assert.equal(first.modelPacks.length, 1);
+  assert.equal(first.modelPacks[0].id, 'segmentation-small');
+  assert.equal(first.modelPacks[0].cached, false);
+  const modelFile = join(f.outDir, 'models', `${lock.modelPacks[0].sha256}.bin`);
+  assert.equal(first.modelPacks[0].installedPath, modelFile);
+  assert.deepEqual(await readFile(modelFile), Buffer.from(modelSpec.body));
+  await rm(f.outDir, {recursive: true, force: true});
+  const cached = await fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: f.outDir, offline: true, withModelPacks: true, log: () => {},
+    fetchImpl: async () => { throw new Error('network must not be used'); }});
+  assert.equal(cached.files.every(file => file.cached), true);
+  assert.equal(cached.modelPacks[0].cached, true);
+  assert.deepEqual(await readFile(modelFile), Buffer.from(modelSpec.body));
+  // Without the opt-in flag the model URL is never fetched or installed.
+  const noModelOut = join(f.root, 'no-model-out');
+  const calls = [];
+  await fetchNative({root: f.root, target: f.target, cacheDir: join(f.root, 'fresh-cache'),
+    outDir: noModelOut, log: () => {}, fetchImpl: async (url, init) => {
+      calls.push(url);
+      return fetchImpl(url, init);
+    }});
+  assert.deepEqual(calls, f.files.map(entry => entry.url));
+  await assert.rejects(readFile(join(noModelOut, 'models', `${lock.modelPacks[0].sha256}.bin`)));
+});
+
+test('model pack digest mismatch rejects transaction without installing natives', async t => {
+  const nativeSpec = {path: 'engine.bin', body: 'native'};
+  const f = await fixture(t, [nativeSpec]);
+  const modelUrl = 'https://example.invalid/bad-model.tar.zst';
+  const lockPath = join(f.root, 'captraw.lock.json');
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'));
+  lock.modelPacks = [{id: 'bad-model', url: modelUrl, bytes: 5, sha256: 'f'.repeat(64)}];
+  await writeFile(lockPath, JSON.stringify(lock));
+  const fetchImpl = async url => url === modelUrl ? responseFor({body: 'bytes'})
+    : responseFor(nativeSpec);
+  await assert.rejects(fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: f.outDir, fetchImpl, withModelPacks: true, log: () => {}}), /SHA-256 mismatch/);
+  await assert.rejects(readFile(join(f.outDir, nativeSpec.path)));
+  await assert.rejects(readFile(join(f.outDir, 'models', `${'f'.repeat(64)}.bin`)));
+});
+
+test('noticesPath verifies lock noticesSha256 before any install', async t => {
+  const nativeSpec = {path: 'engine.bin', body: 'native'};
+  const f = await fixture(t, [nativeSpec]);
+  const notices = Buffer.from('third-party notices manifest\n');
+  const noticesFile = join(f.root, 'NOTICES.txt');
+  await writeFile(noticesFile, notices);
+  const lockPath = join(f.root, 'captraw.lock.json');
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'));
+  lock.noticesSha256 = sha(notices);
+  await writeFile(lockPath, JSON.stringify(lock));
+  const ok = await fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: f.outDir, noticesPath: noticesFile, log: () => {},
+    fetchImpl: async () => responseFor(nativeSpec)});
+  assert.equal(ok.noticesVerified, true);
+  assert.deepEqual(await readFile(join(f.outDir, nativeSpec.path)), Buffer.from('native'));
+  await writeFile(noticesFile, Buffer.from('tampered notices\n'));
+  const otherOut = join(f.root, 'other-out');
+  await assert.rejects(fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: otherOut, noticesPath: noticesFile, log: () => {},
+    fetchImpl: async () => { throw new Error('must not fetch'); }}), /notices SHA-256 mismatch/);
+  await assert.rejects(readFile(join(otherOut, nativeSpec.path)));
+  await assert.rejects(fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
+    outDir: otherOut, noticesPath: join(f.root, 'missing-notices'), log: () => {},
+    fetchImpl: async () => { throw new Error('must not fetch'); }}), /cannot read notices file/);
+});

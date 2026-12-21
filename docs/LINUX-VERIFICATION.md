@@ -319,3 +319,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round4：D3D11 常驻双算子链门槛
 
 - Session增mid/output SRV/exposureCb，新增`saturationExposureSession`一次上传+saturation/exposure两次dispatch+一次读回；bench支持--chain、可选CTest `captraw_d3d11_chain_hardware`。GTX1070三连0mismatch/maxAbs0.046875、speedup P504.07×/3.03×/3.11×与P953.07×/6.69×/3.02×均过1.5×；Windows ON24/24 0warnings、WSL19/19 0warnings。显式opt-in链，未默认启用或产品集成。
+
+
+### 新 Goal Round5：fetch-native 模型包与 notices 校验
+
+- fetch-native 增 opt-in --with-model-packs（复用HTTPS/字节/SHA/缓存/离线/统一原子事务，安装models/<sha256>.bin）与 --notices 本地文件流式SHA核对noticesSha256（下载前拒绝不匹配且不安装）。新增3测试，fetch15+lock25=40/40通过，node --check/git diff --check0。无真实锁/真实远端下载/启动握手。

@@ -141,3 +141,10 @@
 - **`fetch:native` 已实现（2026-12-21）**：[`scripts/fetch-native.mjs`](../scripts/fetch-native.mjs) 按锁下载所选 target 的 `artifacts.<target>.files[]`：只接受锁内 HTTPS（手工跟随最多 5 次重定向，拒绝降级/凭据）、流式限制字节并核对 SHA-256、以 digest 为缓存键（默认 `~/.captraw/native-cache`，`CAPTRAW_NATIVE_CACHE` 可覆盖）、`--offline` 仅复用并重验缓存、验证后的文件暂存后原子 rename 安装至 `--out`（默认 `<root>/build/native`，失败回滚，新建目录逐级拒绝 symlink 逃逸）。`--root/--target/--cache/--out/--json` 可用；只取 native artifacts，尚未取 `modelPacks`、不验证 `noticesSha256` 对应文件、不做启动版本握手，也没有真实发布锁/真实 URL 实测。
 - **真实锁的回填条件**：需要真实的 `captraw-core`/`captraw-libs` 仓库提交（`repositories` 的 `url`/`commit`）、实际可复现构建的预编译产物（`path`/`url`/`bytes`/`sha256`）、发布用的 notices 清单摘要（`noticesSha256`）以及确实要单列分发的模型包（`id`/`url`/`bytes`/`sha256`）。在这些值来自真实产物之前，不得用示例、测试 fixture 或猜测值创建正式锁。ART pin 与当前版本常量已在上文核对，但它们不是“锁已存在”的替代。
 - **本轮验证边界**：[`tests/unit/captraw-lock.test.mjs`](../tests/unit/captraw-lock.test.mjs) 用 Node 内置 `node:test`/`node:assert` 在系统临时目录创建并清理 fixture，覆盖 v2 合法清单、v1 拒绝、所有新增字段的缺失/类型/路径/URL/字节数/SHA-256 错误、缺失文件、大小不符、哈希不符、平台缺失、symlink 逃逸与 CLI 成功/失败/用法错误。2026-12-20 本机 Windows + Node 26.13.1 运行 `node --test tests/unit/captraw-lock.test.mjs` 为 **25 pass / 0 fail / 0 skipped**，`node --check` 通过；这只是纯 Node 校验器自测，**没有**真实锁、真实产物、真实远端 URL/commit 可达性、不同文件系统/符号链接环境、Electron/原生握手或取件流程的验证。
+
+
+### Goal Round5 更新：modelPacks 取件与 notices 本地摘要验证
+
+- `scripts/fetch-native.mjs` 新增 opt-in `--with-model-packs`：按 `lock.modelPacks[]` 的 url/bytes/sha256 复用同一HTTPS手工重定向、字节+SHA、digest缓存/离线复用流程；安装到 `<out>/models/<sha256>.bin`（不使用可能含路径字符的 id 作文件名），与 native artifacts 同一 staging 原子安装/回滚事务。未指定该flag时不访问模型 URL、不安装模型。
+- 新增 `--notices <file>`：在下载/安装前要求该路径为普通非symlink文件，流式计算 SHA-256 与 `noticesSha256` 比较，不匹配立即失败且不安装。无URL可下载notices，工具不会联网猜测来源；不验证notices内部内容或modelPacks与运行时的签名/许可关系。
+- 测试：`fetch-native` 15项+原有lock 25项合计 **40/40 pass**；覆盖模型包在线/缓存/离线安装、不带flag不访问、模型SHA错回滚不安装native、notices匹配/篡改/缺失提前失败。仍无真实发布 `captraw.lock.json`/真实远端下载/运行时握手。

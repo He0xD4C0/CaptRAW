@@ -12,7 +12,8 @@ import {LOCK_FILENAME, getArtifact, readLock} from './captraw-lock.mjs';
 
 const USAGE = [
   'Usage: node scripts/fetch-native.mjs [--root dir] [--target platform-arch]',
-  '       [--cache dir] [--out dir] [--offline] [--json] [--help]',
+  '       [--cache dir] [--out dir] [--offline] [--with-model-packs]',
+  '       [--notices file] [--json] [--help]',
   'Downloads only artifacts.<target>.files[] pinned as https URLs in',
   'captraw.lock.json, verifies exact bytes + SHA-256, caches by digest, and',
   'atomically installs relative paths below --out (default build/native).',
@@ -245,24 +246,55 @@ export function defaultCacheDir() {
 export async function fetchNative({
   root = process.cwd(), target = defaultTarget(),
   cacheDir = defaultCacheDir(), outDir = join(resolve(root), 'build', 'native'),
-  offline = false, fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS,
+  offline = false, withModelPacks = false, noticesPath = undefined,
+  fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS,
   log = message => process.stdout.write(`${message}\n`),
 } = {}) {
   if (typeof root !== 'string' || !root || typeof cacheDir !== 'string' || !cacheDir ||
       typeof outDir !== 'string' || !outDir || typeof target !== 'string' || !target ||
-      typeof log !== 'function' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      typeof log !== 'function' || typeof withModelPacks !== 'boolean' ||
+      (noticesPath !== undefined && (typeof noticesPath !== 'string' || !noticesPath)) ||
+      !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new TypeError('fetchNative received an invalid option');
   }
   const lock = await readLock(root, LOCK_FILENAME);
+  if (noticesPath !== undefined) {
+    let info;
+    try { info = await lstat(noticesPath); }
+    catch (error) { throw new Error(`cannot read notices file ${noticesPath}: ${errorText(error)}`); }
+    if (!info.isFile() || info.isSymbolicLink()) {
+      throw new Error(`notices path is not a regular file: ${noticesPath}`);
+    }
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(noticesPath)) hash.update(chunk);
+    const digest = hash.digest('hex');
+    if (digest !== lock.noticesSha256) {
+      throw new Error(`notices SHA-256 mismatch: expected ${lock.noticesSha256}, got ${digest}`);
+    }
+  }
   const artifact = getArtifact(lock, target);
   const resolvedCache = resolve(cacheDir);
   const resolvedOut = resolve(outDir);
+  const modelById = new Map();
+  const modelEntries = [];
+  if (withModelPacks) {
+    for (const pack of lock.modelPacks ?? []) {
+      let item = modelById.get(pack.sha256);
+      if (item === undefined) {
+        item = {pack, entry: {...pack, path: `models/${pack.sha256}.bin`}};
+        modelById.set(pack.sha256, item);
+        modelEntries.push(item.entry);
+      }
+    }
+  }
+  const allEntries = [...artifact.files, ...modelEntries];
   const cacheResults = [];
-  for (const entry of artifact.files) {
+  for (const entry of allEntries) {
     cacheResults.push(await cachedArtifact(entry, resolvedCache, fetchImpl, timeoutMs, offline, log));
   }
-  const installed = await installAtomically(resolvedOut, artifact.files,
+  const installed = await installAtomically(resolvedOut, allEntries,
     cacheResults.map(result => result.cachePath));
+  const nativeCount = artifact.files.length;
   const files = artifact.files.map((entry, index) => ({
     path: entry.path, bytes: entry.bytes, sha256: entry.sha256,
     cachePath: cacheResults[index].cachePath,
@@ -270,8 +302,20 @@ export async function fetchNative({
     installedPath: installed[index],
   }));
   for (const file of files) log(`installed ${file.path}`);
+  const modelPacks = withModelPacks ? (lock.modelPacks ?? []).map(pack => {
+    const index = nativeCount + modelEntries.findIndex(entry => entry.sha256 === pack.sha256);
+    return {id: pack.id, bytes: pack.bytes, sha256: pack.sha256,
+      installedPath: installed[index], cached: cacheResults[index].cached};
+  }) : undefined;
+  if (modelPacks) {
+    for (const item of new Set(modelPacks.map(pack => pack.installedPath))) {
+      log(`installed ${item}`);
+    }
+  }
   return {schemaVersion: lock.schemaVersion, engineVersion: lock.engineVersion, target,
-    cacheDir: resolvedCache, outDir: resolvedOut, files};
+    cacheDir: resolvedCache, outDir: resolvedOut, files,
+    ...(modelPacks === undefined ? {} : {modelPacks}),
+    ...(noticesPath === undefined ? {} : {noticesVerified: true})};
 }
 
 async function main() {
@@ -280,6 +324,8 @@ async function main() {
     parsed = parseArgs({options: {
       root: {type: 'string'}, target: {type: 'string'}, cache: {type: 'string'},
       out: {type: 'string'}, offline: {type: 'boolean', default: false},
+      'with-model-packs': {type: 'boolean', default: false},
+      notices: {type: 'string'},
       json: {type: 'boolean', default: false}, help: {type: 'boolean', default: false},
     }, strict: true, allowPositionals: false});
   } catch (error) {
@@ -293,7 +339,10 @@ async function main() {
       root, target: parsed.values.target ?? defaultTarget(),
       cacheDir: parsed.values.cache ? resolve(parsed.values.cache) : defaultCacheDir(),
       outDir: parsed.values.out ? resolve(parsed.values.out) : join(root, 'build', 'native'),
-      offline: parsed.values.offline, log: parsed.values.json ? () => {} : undefined,
+      offline: parsed.values.offline,
+      withModelPacks: parsed.values['with-model-packs'],
+      ...(parsed.values.notices === undefined ? {} : {noticesPath: resolve(parsed.values.notices)}),
+      log: parsed.values.json ? () => {} : undefined,
     });
     if (parsed.values.json) process.stdout.write(`${JSON.stringify(result)}\n`);
     return 0;
