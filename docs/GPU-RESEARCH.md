@@ -350,3 +350,9 @@
 ## 16. Exposure 单算子负结果（新 Goal Round9）
 
 - GTX1070、Session端到端 `--exposure` 1M/21：0 mismatch/maxAbsError0，CPU P50/P95 3.6453/7.2352ms vs GPU 6.1902/6.5983ms，speedup P50 0.5889×/P95 1.0965×，低于1.5×；4097 smoke正确但GPU 0.5238ms远慢于CPU 0.0096ms。结论：线性曝光乘法在host上传+dispatch+读回下带宽/提交开销主导，不得独立默认上GPU或放宽门槛；它只作为Hadamard/算术重链路中可选第二算子，链测试通过仍需归功于主导算子与常驻中间结果。
+
+
+## 17. 第三 D3D11 算子：通道混合矩阵 provider（新 Goal Round20）
+
+- 同Session新增chmixer compute shader与64B cbuffer（float4 rows[3]）；`chmixerRgbaf32/chmixerSession`执行row-major有限3×3矩阵RGB混合后逐通道负值clamp至0、无上限、NaN传播、alpha保留，复用设备状态/预算/取消/读回。CPU captraw_chmixer保持矩阵构建唯一权威（RGB/primaries模式），未增加DSO/fallback/性能门。
+- 实测：修正HLSL cbuffer数组寄存器步长后，GTX1070 provider smoke（4097像素）矩阵/负值/NaN/alpha/非法矩阵/一次性全通过bad=0 rc0 0warnings。尝试全量ON时nvidia-smi报告外部GPU占用97%，四个性能门失败；不放宽1.5×标准、不把受干扰数据当验收。仅provider正确性完成，未提交全量通过声明。
