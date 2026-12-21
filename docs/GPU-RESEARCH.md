@@ -377,3 +377,8 @@
 ## 21. chmixer fallback 双路径验证（新 Goal Round24）
 
 - Windows真实GTX1070 provider smoke新增chmixerRgbaf32WithFallback成功路径usedGpu=true且输出与直接GPU一致（含NaN/负clamp/alpha），非法矩阵usedGpu=false不写；叠加WSL CPU回退验证，覆盖GPU优先与CPU回退两端。pixels=4097 bad=0 rc0 0warnings，未做性能/DSO自动回退。
+
+
+## 22. chmixer DSO 自动回退接线（新 Goal Round25）
+
+- chmixer WIN32模块在共享Session执行遇可恢复错误时，DeviceLost/Error重置Session并转chmixerRgbaf32WithFallback（新会话GPU一次再CPU暂存），其他恢复类直接fallback；非恢复类直接map。正常GPU路径smoke 53checks/0fail 0warnings保持。未注入真实设备丢失/GPU错误验证接线；仍未做性能门或产品默认。

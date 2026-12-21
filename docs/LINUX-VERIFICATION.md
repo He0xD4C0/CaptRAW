@@ -419,3 +419,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round24：chmixer fallback Windows GPU路径
 
 - provider smoke新增chmixerRgbaf32WithFallback GPU成功usedGpu=true对照直接结果及非法矩阵不写；4097 bad=0 rc0 0warnings。总CHECK82,076，未接性能/DSO自动回退。
+
+
+### 新 Goal Round25：chmixer DSO 自动回退接线
+
+- 模块遇恢复类GPU错误转chmixerRgbaf32WithFallback并重置DeviceLost/Error Session；正常GPU smoke53/0fail 0warnings，未注入真实GPU故障/未性能门。
