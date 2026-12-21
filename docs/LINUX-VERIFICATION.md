@@ -389,3 +389,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round18：Electron GUI 启动环境诊断
 
 - 确认环境注入`ELECTRON_RUN_AS_NODE=1`导致Round17的electron.exe版本探测被当Node运行时（输出v24.22.0）；electron包与文件版本实为45.0.0。清除环境后直接调用electron.exe --version仍退出0x80000003崩溃，加`--no-sandbox --disable-gpu`后正常输出v45.0.0/exit0。Playwright带这两flag可启动主进程并连接inspector，但随后进程exit3221225477(0xC0000005 access violation)，无应用stderr。未取得欢迎页/可访问性/按钮/截图，GUI验收仍无证据；已清理重装产物/日志。该轮重跑typecheck5/5、build:ui成功，未改功能代码。
+
+
+### 新 Goal Round19：Electron 最小运行时与 CaptRAW 隐藏启动
+
+- 重新安装锁依赖/build成功后，最小Electron脚本（仅app.whenReady→quit）以`--no-sandbox --disable-gpu`运行输出`main-loaded`/`app-ready`并exit0（仅缓存路径权限错误），证明Electron运行时与flags可用。直接启动构建的CaptRAW(`CAPTRAW_E2E_BACKGROUND=1`, fake v2 env, flags, `.`)观察到实际electron.exe进程持续运行但无stdout；随后用`--remote-debugging-port=9333`二次启动，60s内CDP endpoint未就绪，启动命令卡住被取消。遗留测试进程PID20216以taskkill /F /T结束遭系统Access denied，无法确认窗口状态/内容，未取得任何visible/accessibility/screenshot/操作证据。再次重跑真实typecheck5/5与build:ui成功后清理仓库内node_modules/dist/.turbo/临时pnpm/日志；遗留测试进程如实保留为环境阻塞。未改功能代码。
