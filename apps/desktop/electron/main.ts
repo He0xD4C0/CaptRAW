@@ -284,7 +284,11 @@ app.whenReady().then(async () => {
         if(!Array.isArray(parsed)||parsed.some(item=>typeof item!=='string'))throw new Error('CAPTRAW_RENDER_V2_ARGS must be a JSON string array');
         renderV2Args=parsed as string[];
       }
-      renderV2Bridge=await createRenderV2Bridge({binary:renderV2Binary,args:renderV2Args,leaseDir:renderV2LeaseDir,onError:error=>console.error('Render v2 bridge error:',error)});
+      renderV2Bridge=await createRenderV2Bridge({
+        binary:renderV2Binary,args:renderV2Args,leaseDir:renderV2LeaseDir,
+        onPublished:event=>{if(win&&!win.isDestroyed())win.webContents.send('render-v2:event',event);},
+        onError:error=>console.error('Render v2 bridge error:',error),
+      });
     }catch(error){console.error('Render v2 bridge startup failed:',error);renderV2Bridge=undefined;}
   }else if(renderV2Binary||renderV2LeaseDir){
     console.error('Render v2 bridge requires both CAPTRAW_RENDER_V2_BINARY and CAPTRAW_RENDER_V2_LEASE_DIR');

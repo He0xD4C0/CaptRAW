@@ -14,6 +14,7 @@ import type {
   RenderV2EngineExit,
   RenderV2LeaseRead,
 } from '@captraw/desktop-core/engine';
+import type {RenderTerminalEventV2} from '@captraw/contracts/render-v2';
 
 export interface RenderV2BridgeOptions {
   readonly binary: string;
@@ -21,6 +22,7 @@ export interface RenderV2BridgeOptions {
   readonly leaseDir: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly cwd?: string;
+  readonly onPublished?: (event: RenderTerminalEventV2) => void | Promise<void>;
   readonly onError?: (error: unknown) => void;
 }
 
@@ -82,6 +84,8 @@ export async function createRenderV2Bridge(options: RenderV2BridgeOptions): Prom
   if (typeof options !== 'object' || options === null ||
       typeof options.binary !== 'string' || options.binary.trim().length === 0 ||
       typeof options.leaseDir !== 'string' || options.leaseDir.length === 0 ||
+      (options.onPublished !== undefined &&
+       typeof options.onPublished !== 'function') ||
       (options.onError !== undefined && typeof options.onError !== 'function')) {
     throw new TypeError('createRenderV2Bridge options are invalid');
   }
@@ -96,6 +100,7 @@ export async function createRenderV2Bridge(options: RenderV2BridgeOptions): Prom
   try {
     const host = new RenderV2ShellHost({
       engine, readLease,
+      ...(options.onPublished === undefined ? {} : {onPublished: options.onPublished}),
       ...(options.onError === undefined ? {} : {onError: options.onError}),
     });
     return {

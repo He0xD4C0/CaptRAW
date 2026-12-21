@@ -95,8 +95,10 @@ test('bridge starts fake engine, serves lease files and unregisters after consum
   t.after(() => rm(root, {recursive: true, force: true}));
   await writeFile(joinPath(root, 'lease-fit-1.bin'), pattern(3));
   await writeFile(joinPath(root, 'lease-detail-1.bin'), pattern(5));
+  const published = [];
   const bridge = await createRenderV2Bridge({
     binary: process.execPath, args: [FAKE_ENGINE], leaseDir: root,
+    onPublished: event => { published.push(event); },
   });
   t.after(async () => { await bridge.engine.terminate().catch(() => {}); });
   assert.equal(bridge.host.closed, false);
@@ -104,6 +106,9 @@ test('bridge starts fake engine, serves lease files and unregisters after consum
   assert.deepEqual(await bridge.host.submitIntent(intent('fit', 1)),
     {sessionId: SESSION, generation: 1, artProfile: ''});
   await until(() => bridge.host.hasLease('lease-fit-1'), 'fit lease registered');
+  await until(() => published.length === 1, 'fit publish callback');
+  assert.equal(published[0].leases[0].leaseId, 'lease-fit-1');
+  assert.equal(bridge.host.hasLease('lease-fit-1'), true);
   const fitUrl = leaseProtocolUrlV2('lease-fit-1');
   const response = await bridge.host.handle(fitUrl);
   assert.equal(response.status, 200);

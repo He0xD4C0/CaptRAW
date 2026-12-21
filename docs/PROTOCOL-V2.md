@@ -408,3 +408,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### 真实 TypeScript/Electron 构建验证（新 Goal Round1 更新）
 
 - 此前“未做 tsc/Electron bundle”的边界已部分解除：临时安装锁定依赖后 `pnpm typecheck` 5/5 tasks成功、`pnpm build:ui` 成功产出renderer与Electron main/preload bundles；`pnpm test:unit`修复两处源测试问题后 **269 pass/0 fail/18 skip**。仍未启动真实 Electron GUI/用户可见E2E，无真实v2产品Core/像素生成器；构建/依赖产物已清理。
+
+
+### 发布终态事件推送到 renderer（新 Goal Round10）
+
+- `RenderV2BridgeOptions` 增可选 `onPublished(event)` 并传给`RenderV2ShellHost`；Electron main创建bridge时回调通过`win.webContents.send('render-v2:event', event)`转发publish终态（host已先注册lease）。`CaptRAWAPIV2`新增`onEvent(listener: (event: RenderTerminalEventV2)=>void): ()=>void`，preload通过`ipcRenderer.on('render-v2:event')`订阅并返回removeListener取消函数；原status/submitIntent不变。
+- 测试：render-v2-bridge.test在真实fake engine子进程发布后断言onPublished收到lease-fit-1且host.hasLease为true；源bridge+shell-host9/9通过。重新安装锁定依赖后真实`pnpm typecheck`5/5、`pnpm build:ui`3/3、全量`pnpm test:unit` **290 tests/272 pass/0 fail/18 skip**。验证后node_modules/dist/.turbo与临时pnpm清理。仍未启动Electron GUI或真实renderer组件消费该事件/绘制租约帧。

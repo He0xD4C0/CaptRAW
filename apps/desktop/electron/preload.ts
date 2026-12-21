@@ -73,5 +73,10 @@ contextBridge.exposeInMainWorld('captraw', api);
 const apiV2: CaptRAWAPIV2 = {
   status:()=>invoke('render-v2:status'),
   submitIntent:intent=>invoke('render-v2:intent',intent),
+  onEvent:listener=>{
+    const handler=(_event:unknown,event:Parameters<typeof listener>[0])=>listener(event);
+    ipcRenderer.on('render-v2:event',handler);
+    return()=>ipcRenderer.removeListener('render-v2:event',handler);
+  },
 };
 contextBridge.exposeInMainWorld('captrawV2', apiV2);

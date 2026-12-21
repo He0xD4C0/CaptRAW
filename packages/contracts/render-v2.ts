@@ -213,6 +213,7 @@ export interface RenderV2ShellStatus {
 export interface CaptRAWAPIV2 {
   status(): Promise<RenderV2ShellStatus>;
   submitIntent(intent: RenderIntentV2): Promise<RenderIntentResultV2>;
+  onEvent(listener: (event: RenderTerminalEventV2) => void): () => void;
 }
 declare global {
   interface Window {

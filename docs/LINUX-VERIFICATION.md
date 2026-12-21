@@ -344,3 +344,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round9：Exposure 单算子负结果
 
 - `d3d11_session_bench --exposure` 1M/21 GTX1070：0 mismatch/maxAbs0，GPU6.19/6.60ms vs CPU3.65/7.24ms，speedup P500.589×/P951.096× <1.5× exit8；smoke正确。--exposure仅研究模式，不注册门槛、不放宽标准；记录曝光独立不适合GPU与链收益归因。
+
+
+### 新 Goal Round10：v2 publish终态事件桥
+
+- bridge onPublished→main webContents.send('render-v2:event')→preload captrawV2.onEvent订阅/取消；类型契约与测试补齐（发布时host已注册lease）。typecheck5/5、build:ui3/3、unit290（272pass/0fail/18skip），产物清理。未做Electron GUI实机或真实renderer UI帧消费。
