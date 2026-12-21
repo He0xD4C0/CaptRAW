@@ -329,3 +329,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round6：模型包测试 Windows canonical 路径修复
 
 - Round5 push触发的JS CI Windows job 290 tests中唯一失败：临时目录 `RUNNER~1` 8.3短路径 vs实现返回`realpath`后的`runneradmin`长路径，指向同一文件。修改测试用`realpath(modelFile)`对照（实现保留canonical安装路径输出），本地fetch15/15通过；远端run `50741171856` **Windows+Ubuntu均success**（Windows 271 pass/18 skip/0 fail）。未改产品取件逻辑/校验门槛。
+
+
+### 新 Goal Round7：D3D11 DeviceLost 与CPU回退
+
+- 新增DeviceLost/GetDeviceRemovedReason检测与saturation/exposure WithFallback API（恢复类错误回退CPU暂存一次提交；取消/超时/invalid不回退）。WSL nonWindows真实Unsupported→CPU fallback断言通过；Windows GTX1070验证GPU成功usedGpu=true；Win ON24/24、WSL19/19均0warnings。未注入真实设备移除/产品自动选择。

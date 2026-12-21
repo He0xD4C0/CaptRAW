@@ -335,3 +335,8 @@
 - 同一持久D3D11 Session新增中间GPU buffer/UAV、saturation输出SRV、独立exposure常量缓冲与 `saturationExposureSession`：一次输入上传→saturation dispatch写output→exposure dispatch从output读并写mid→一次copy/readback。取消/超时边界与不写部分输出继承单算子；显式亮度行与EV均须有限/范围合法。
 - 真实GTX1070 1M/21连续3次：0 mismatch/maxAbsError0.046875；CPU P50/P95与GPU P50/P95分别：42.55/49.61ms vs10.45/16.15ms（speedup P504.072×/P953.072×）、31.35/109.14ms vs10.36/16.32ms（3.026×/6.688×）、30.86/36.98ms vs9.92/12.24ms（3.111×/3.021×），三次均过1.5×。Windows ON全量24/24 0warnings、WSL19/19 0warnings。
 - 对比：saturation单算子端到端GPU约7.85–8.31ms P50，双算子约9.9–10.45ms，增加约2ms；仍为显式opt-in链，不自动选择算子/默认切后端，未验证更多算子图、设备丢失回退或跨厂商硬件。
+
+
+## 14. 设备丢失识别与 CPU 回退 API（新 Goal Round7）
+
+- `captraw::d3d11::Status::DeviceLost=9`；Session入口/Map失败查询`GetDeviceRemovedReason`并标记lost。`saturationRgbaf32WithFallback`/`exposureRgbaf32WithFallback`尝试GPU，恢复类错误回退到CPU暂存结果后一次提交；取消/超时/invalid不回退。WSL stub以UnsupportedPlatform真实走CPU路径，与CPU apply/×2位级一致；Windows GTX1070 auto GPU成功usedGpu=true，Win ON24/24 0warnings、WSL19/19。未向运行中D3D11设备注入真实DEVICE_REMOVED，也未把回退接到产品自动backend选择。
