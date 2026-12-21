@@ -445,3 +445,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round29：真实Electron renderer v2 IPC/租约协议全链
 
 - 用工作区临时userData/lease、fake engine env、Electron45 flags与port9336真实隐藏窗口，CDP在页面执行`window.captrawV2`全流程：initial status `{available:true,leases:0}`→onEvent订阅→submitIntent fit(session-ui-1,generation1)→收到1条publish终态lease-fit-1→status leases1→renderer `fetch('captraw://lease/lease-fit-1')` 返回200、512字节全部为3→ackLease返回`{leaseId:'lease-fit-1',acknowledged:true}`→status leases0→故意再fetch返回404。pageErrors为空；consoleErrors仅有故意404探测产生的浏览器`Failed to load resource: ...404 (Not Found)`。自动化脚本因把预期404日志纳入consoleErrors断言返回1，所有业务协议字段正确，不篡改结果。验证了真实preload/main IPC/bridge/fake engine/renderer自定义scheme fetch全链；仍未通过活动文档UI按钮操作（无native engine/active doc），不是用户点击验收。测试进程taskkill清理，node_modules/dist/.turbo/临时目录清理；历史PID20216仍为前轮残留。
+
+
+### 新 Goal Round30：真实Chromium/Electron Float16 ImageData 能力验证
+
+- 真实Electron45/Chromium156隐藏窗口（工作区userData、flags no-sandbox/disable-gpu、CDP9337）在renderer中直接测试浏览器API，exit0：Float16Array/ImageData存在；`new ImageData(new Float16Array(16),2,2,{colorSpace:'display-p3',pixelFormat:'rgba-float16'})`成功，colorSpace display-p3、data `[object Float16Array]`、16元素、前四值[1,0.5,0,1]；2D context设置colorSpace/colorType=display-p3/float16有效，putImageData成功，getImageData指定同格式返回Float16Array，前8值[1,0.5,0,1,-1,0.25,0,1]保持负值分数。RGBA8 sRGB构造/put/get读回[255,128,0,255,0,64,255,128]精确。消除createRenderV2ImageData所用float16/sRGB构造的浏览器支持不确定性；仍未通过活动文档UI绘制到Viewport/像素截图。
