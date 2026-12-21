@@ -339,3 +339,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round8：链式CPU回退与远端libs矩阵
 
 - saturationExposureWithFallback；WSL stub真实验证CPU链回退/预取消，Windows GTX1070验证GPU链auto。Win ON24/24、WSL19/19均0warnings；captraw-libs run50742158303 六jobs全部success。无真实设备移除故障注入/产品路由。
+
+
+### 新 Goal Round9：Exposure 单算子负结果
+
+- `d3d11_session_bench --exposure` 1M/21 GTX1070：0 mismatch/maxAbs0，GPU6.19/6.60ms vs CPU3.65/7.24ms，speedup P500.589×/P951.096× <1.5× exit8；smoke正确。--exposure仅研究模式，不注册门槛、不放宽标准；记录曝光独立不适合GPU与链收益归因。

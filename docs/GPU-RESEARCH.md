@@ -345,3 +345,8 @@
 ## 15. 双算子链 CPU 回退与远端 Lib 矩阵（新 Goal Round8）
 
 - `saturationExposureWithFallback` 沿用GPU成功usedGpu=true/恢复类错误CPU暂存回退/invalid与取消不回退语义；CPU顺序为sat::apply(settings,row)后double exp2(ev)转float，一次memcpy提交。Windows GTX1070验证auto GPU链正确，WSL stub验证真实CPU链回退及预取消不写；Win ON24/24 0warnings、WSL19/19 0warnings。远端 captraw-libs run50742158303 的Ubuntu/Windows shared OFF/ON、Ubuntu GCC ASan+UBSan、provenance六个jobs全部success。仍未实际注入D3D设备移除或接入产品自动路由。
+
+
+## 16. Exposure 单算子负结果（新 Goal Round9）
+
+- GTX1070、Session端到端 `--exposure` 1M/21：0 mismatch/maxAbsError0，CPU P50/P95 3.6453/7.2352ms vs GPU 6.1902/6.5983ms，speedup P50 0.5889×/P95 1.0965×，低于1.5×；4097 smoke正确但GPU 0.5238ms远慢于CPU 0.0096ms。结论：线性曝光乘法在host上传+dispatch+读回下带宽/提交开销主导，不得独立默认上GPU或放宽门槛；它只作为Hadamard/算术重链路中可选第二算子，链测试通过仍需归功于主导算子与常驻中间结果。
