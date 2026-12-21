@@ -431,3 +431,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### FrameClient↔Bridge 软件集成测试（新 Goal Round13）
 
 - 新增`tests/unit/render-v2-frame-client-bridge.test.mjs`：RenderV2FrameClient连接真实createRenderV2Bridge（fake engine子进程），api.submitIntent/ackLease委托host，onPublished经内存listener与preload语义一致，fetch transport直接调用host.handle；fit/detail两次请求分别验证lease bytes与pattern、读取时host已注册、client.acknowledge后hasLease=false/同URL404、最终registeredCount=0与dispose退订。与frame-client 8项合跑9/9通过。仅Node软件集成，不证明Electron主/预加载/IPC实机或真实renderer UI消费；真实fake engine只产生合成2x?合成测试图，非真实RAW像素。
+
+
+### Renderer 租约字节解码（新 Goal Round14）
+
+- 新增`apps/desktop/src/lib/renderV2LeaseImage.ts` `decodeRenderV2Lease(lease, bytes)`：验证正安全整数width/height/rowBytes、pixel count不溢出、严格rowBytes=width×bpp、bytes长度=rowBytes×height、encoding/colorSpace契约；rgba8仅srgb→复制独立`Uint8ClampedArray`；rgba16float-le仅display-p3→逐16位little-endian重组到native`Float16Array`（含NaN/Inf/-0保留）。display-p3-linear/rec709-linear暂明确报错（无颜色转换/错误显示）；不保留租约原buffer，调用者可在复制完成后ack。尚未创建ImageData/上传2D/WebGL画布或接到UI组件。
+- 测试5项覆盖字节/alpha/独立复制、subarray、非法字段/长度/overflow、half LE正负/零/subnormal边界/NaN/Inf及linear拒绝。真实pnpm typecheck5/5、build:ui成功、全量unit304(286pass/0fail/18skip)。

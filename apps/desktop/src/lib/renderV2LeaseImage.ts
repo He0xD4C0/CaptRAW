@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 CaptRAW Contributors
+//
+// Decodes verified v2 frame lease bytes into renderer-owned pixel arrays.
+// This layer copies bytes before the caller acknowledges the lease; it does
+// not perform color-space conversion or claim to support formats that the
+// current 2D canvas path cannot display correctly.
+import type {FrameLeaseV2} from '@captraw/contracts/render-v2';
+
+export interface DecodedRenderV2Rgba8 {
+  readonly encoding: 'rgba8';
+  readonly colorSpace: 'srgb';
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray<ArrayBuffer>;
+}
+export interface DecodedRenderV2DisplayP3Float16 {
+  readonly encoding: 'rgba16float-le';
+  readonly colorSpace: 'display-p3';
+  readonly width: number;
+  readonly height: number;
+  readonly data: Float16Array<ArrayBuffer>;
+}
+export type DecodedRenderV2Frame = DecodedRenderV2Rgba8 | DecodedRenderV2DisplayP3Float16;
+
+function positiveSafe(value: unknown, name: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new TypeError(`${name} must be a positive safe integer`);
+  }
+  return value;
+}
+
+export function decodeRenderV2Lease(
+  lease: Pick<FrameLeaseV2, 'width'|'height'|'rowBytes'|'encoding'|'colorSpace'>,
+  bytes: Uint8Array,
+): DecodedRenderV2Frame {
+  if (!(bytes instanceof Uint8Array)) throw new TypeError('lease bytes must be a Uint8Array');
+  const width = positiveSafe(lease.width, 'width');
+  const height = positiveSafe(lease.height, 'height');
+  const rowBytes = positiveSafe(lease.rowBytes, 'rowBytes');
+  const pixels = width * height;
+  if (!Number.isSafeInteger(pixels)) throw new RangeError('frame pixel count exceeds safe integer');
+  if (lease.encoding === 'rgba8') {
+    if (lease.colorSpace !== 'srgb') {
+      throw new TypeError(`rgba8 lease requires srgb, got ${String(lease.colorSpace)}`);
+    }
+    if (rowBytes !== width * 4) throw new RangeError('rgba8 rowBytes must equal width * 4');
+    const expected = pixels * 4;
+    if (bytes.byteLength !== expected) {
+      throw new RangeError(`rgba8 lease length ${bytes.byteLength}, expected ${expected}`);
+    }
+    const data = new Uint8ClampedArray(new ArrayBuffer(expected));
+    data.set(bytes);
+    return {encoding: 'rgba8', colorSpace: 'srgb', width, height, data};
+  }
+  if (lease.encoding === 'rgba16float-le') {
+    if (lease.colorSpace !== 'display-p3') {
+      throw new TypeError(`${String(lease.colorSpace)} requires linear color conversion before display`);
+    }
+    if (rowBytes !== width * 8) throw new RangeError('rgba16float-le rowBytes must equal width * 8');
+    const expected = pixels * 8;
+    if (bytes.byteLength !== expected) {
+      throw new RangeError(`rgba16float-le lease length ${bytes.byteLength}, expected ${expected}`);
+    }
+    const buffer = new ArrayBuffer(expected);
+    const view = new DataView(buffer);
+    for (let i = 0; i < expected; i += 2) {
+      view.setUint16(i, bytes[i]! | (bytes[i + 1]! << 8), true);
+    }
+    return {encoding: 'rgba16float-le', colorSpace: 'display-p3', width, height,
+      data: new Float16Array(buffer)};
+  }
+  throw new TypeError(`unsupported v2 frame encoding: ${String(lease.encoding)}`);
+}

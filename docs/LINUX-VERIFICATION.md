@@ -364,3 +364,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round13：FrameClient+Bridge 软件集成
 
 - 客户端接真实bridge/fake engine/host.handle，fit+detail读字节→ack→404、registeredCount0、dispose退订，9/9通过。非Electron GUI/真实renderer UI/真实产品Core。
+
+
+### 新 Goal Round14：renderer租约像素解码
+
+- 新增decodeRenderV2Lease：rgba8 sRGB独立复制、display-p3 half-float小端→Float16Array、严格契约/长度、linear暂拒绝；5测试。真typecheck5/5、build:ui、unit304(286pass/0fail/18skip)。未接UI/ImageData/GPU上传。
