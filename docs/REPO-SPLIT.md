@@ -240,3 +240,9 @@ CaptRAW/                      # Shell 仓库（根）
 
 - 新库 CI 已写入并推送：captraw-core `.github/workflows/ci.yml`（Windows/Ubuntu CTest + Ubuntu GCC ASan+UBSan）；captraw-libs `.github/workflows/ci.yml`（Windows/Ubuntu shared OFF/ON CTest + Ubuntu GCC ASan+UBSan + provenance manifest 结构校验）。父仓 pin 更新为 core `2647c6a`、lib `14ebdbe` 并推送 `feat/kernel-rpc-gpu-legacy`。
 - 以 `git clone --recurse-submodules --branch feat/kernel-rpc-gpu-legacy --single-branch` 到临时目录验证成功：两个子模块 pin 一致、core 70 文件/lib 83 文件、clone 工作树干净；临时 clone 已删。GHA 新库 workflows 仍未远端运行；正式 captraw.lock.json、fetch:native 与父仓整体构建验收仍未做。
+
+
+### Goal Round 4：新库 CI 远端实跑证据
+
+- captraw-core Actions run 50723569429 success（Ubuntu release、Windows release、Ubuntu GCC ASan+UBSan）。
+- captraw-libs Actions run 50723576065 success（Ubuntu/Windows shared OFF/ON、Ubuntu GCC ASan+UBSan static、ART provenance structural validation）；push runs同样 success。新库 CI 不再是本地仅静态定义；正式 lock/fetch 与 Shell 集成仍待。
