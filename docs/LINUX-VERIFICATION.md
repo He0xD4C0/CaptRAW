@@ -277,3 +277,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### D3D11 saturation DSO 与全量硬件测试
 
 - WIN32新增 `captraw_saturation_d3d11_module` 与可选 `captraw_d3d11_saturation_module_hardware`；前者backend D3D11且仅默认sRGB行，后者GTX1070硬件1585 checks/0failures。修复两处实测问题：静态析构在FreeLibrary loader lock释放COM导致挂起→改为进程生命周期会话（记录每副本泄漏限制）；错格式测试buffer stride使先报INVALID_BUFFER→用合法RGBA buffer验证UNSUPPORTED_FORMAT。全量ON CTest22/22 0warnings（4硬件门+18默认），显式CHECK 79,304；WSL非Windows19/19且DSO仅WIN32不构建。
+
+
+### Round29：可选模块 shutdown 钩子与D3D11重载
+
+- module_loader新增可选 `captraw_module_shutdown_v1`，unload在原生卸载前调用，旧模块无钩子兼容。D3D11模块导出shutdown，锁内销毁Session/SharedGpu；smoke加载→执行→卸载→重载→执行→卸载通过1591 checks/0fail。Win默认18/18、ON22/22、WSL19/19均0warnings；外部GPU97%占用时性能门瞬时失败、恢复到0%重跑22/22通过，门槛未放宽。CHECK总79,310。

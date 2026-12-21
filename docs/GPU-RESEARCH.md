@@ -310,3 +310,9 @@
 - WIN32 新增 `captraw_saturation_d3d11_module.dll`（模块 identity `captraw.modules.saturation.d3d11` v1，operator `captraw.saturation` 声明 `CAPTRAW_BACKEND_D3D11`/flag）。ROI RGB32F（stride/padding）→互斥保护单例持久Session→成功才写回；支持0字节位精确identity（含非有限）、8字节与默认sRGB行20字节参数，自定义亮度行/非有限/取消/非法参数不写输出。
 - 真实硬件 `captraw_d3d11_saturation_module_hardware`：**1585 checks / 0 failures**；全量ON CTest **22/22**（4个硬件门+18常规）、MSVC `/W4` 0 warnings，CHECK总数 **79,304**。
 - 卸载边界：D3D11 COM资源不能在 `FreeLibrary` loader lock 的静态析构释放（实测挂起）；当前会话有意进程生命周期保留，重复load/unload每副本保留一个GPU会话直到进程退出，无ABI shutdown hook。该模块仍为opt-in单算子DSO，不自动选择/不启默认，未接Shell/多算子链/预算压力/跨硬件产品验收。
+
+
+## 10. 模块卸载生命周期与重载验证（Round29）
+
+- module loader新增可选 `captraw_module_shutdown_v1`：`captraw_module_unload` 在FreeLibrary/dlclose前调用；旧模块无符号兼容。D3D11 DSO导出shutdown，锁内释放Session与heap SharedGpu，解决Round28记录的每load/unload保留设备问题。模块smoke完成两次load/execute/unload（起新Session）**1591 checks/0fail**。
+- Windows默认18/18、ON22/22（含4硬件门）、WSL19/19，全部0 warnings；ON曾因外部进程占用GPU97%使性能门失败（0mismatch），GPU恢复0%后重跑22/22通过。未放宽1.5×门槛。DSO仍单算子opt-in，未做Shell/多算子链/跨硬件总验收。
