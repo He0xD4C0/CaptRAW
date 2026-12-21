@@ -218,3 +218,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 解除暂停后继续 GPU。新增 `lib/tools/d3d11_saturation_pilot.cpp` 及 WIN32 CMake 目标 `captraw_d3d11_saturation_pilot`（captraw_saturation+d3d11+d3dcompiler+dxgi）；无外部运行时依赖，MSVC Release 构建 0 warnings（临时目录已删）。CPU参照实际调用 `captraw::sat::apply`；GPU SM5.0 HLSL同公式，真实 hardware D3D11 FL11 + 1M Pixels StructuredBuffer/RWStructuredBuffer + staging readback，21样本。
 - 实测 `--elements 1048576 --iterations 21 --require-threshold --json`：**0 mismatches / maxAbsError 0.025?→0.0234375**，CPU P50/P95 30.9175/43.8055 ms，GPU 1.6389/1.7534 ms，speedup **18.8648× / 24.9832×**，thresholdPassed=true、exit0。4096×5：0 mismatch/maxAbs0.015625、GPU优势1.641×/1.323× smoke（未要求threshold）。已commit lib `f179879` 并push，父仓pin更新推送；文档记录。边界：pilot仍非生产backend，未接VM/调度/取消预算/跨硬件/上传链路/ABI；不能据此宣称整套GPU后端或总验收完成。
+
+
+### Goal Round 2：D3D11 backend 枚举 ABI 增量
+
+- 新增 `CAPTRAW_BACKEND_D3D11=3`/`CAPTRAW_BACKEND_FLAG_D3D11=0x4`，更新 manifest/operator 校验；旧值不变。kernel smoke 292→295、Lib MSVC **18/18、0 warnings**、总 checks **77,719**。lib commit `bb6a26d`并push，父pin更新。仍是能力声明/校验，未实现 D3D11 产品模块/通用后端；Round1 的D3D11饱和度pilot实测18.86×/24.98×通过门槛保留。
