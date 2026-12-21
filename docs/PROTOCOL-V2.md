@@ -396,3 +396,10 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### `window.captrawV2` 类型契约（Goal Round34）
 
 - `packages/contracts/render-v2.ts` 新增 `RenderV2ShellStatus{available,leases}`、`CaptRAWAPIV2{status(),submitIntent(intent)}` 与 `declare global Window.captrawV2`；`preload.ts` 按 `CaptRAWAPIV2` 注解独立桥接对象，与 main IPC 返回值/参数一致，不修改既有 `Window.captraw`/`CaptRAWAPI`。bridge+shell-host+契约源测试合并 **36/36 pass**、`node --check` 与 `git diff --check` 通过。仍未执行 TypeScript 7 tsc（无 node_modules）、Electron bundle/实机 UI；仍是可选 env 配置且无真实 v2 产品 Core。
+
+
+### Electron v2 bridge 启用方式与诊断边界（Goal Round35）
+
+- 默认不启用任何 v2 路径。仅在启动 Electron 前同时设置 `CAPTRAW_RENDER_V2_BINARY=<v2-jsonl-engine 可执行文件>` 与 `CAPTRAW_RENDER_V2_LEASE_DIR=<lease <leaseId>.bin 所在目录>`；可选 `CAPTRAW_RENDER_V2_ARGS='["--arg1","value"]'`（严格 JSON 字符串数组）。设置不全只记录错误；启动/构造失败会终止已启动子进程、记录错误并退回未配置状态。
+- 启用后 renderer 可调用 `await window.captrawV2.status()` 得到 `{available:true,leases:<当前注册租约数>}`；`await window.captrawV2.submitIntent(intent)` 经 main IPC 调 `RenderV2ShellHost.submitIntent`，返回值由 v2 契约校验。未启用时 `status().available=false`，`submitIntent` 明确拒绝；`fetch('captraw://lease/<encodedId>')` 返回 503 JSON error.code=unavailable。启用后仅注册的 publish 租约可读，未知/过期/释放 404，非 GET 405，坏 URL 400，读/长度错误 502 并带 `x-captraw-lease-error`。
+- 诊断用 fake engine 可用 `CAPTRAW_RENDER_V2_BINARY=<node>`、`CAPTRAW_RENDER_V2_ARGS='["<绝对路径>/tests/support/fake-render-v2-engine.mjs"]'` 与临时 lease 目录（**测试用途，不产生真实像素**）。真实产品 v2 Core 与 renderer 帧消费仍未实现，不能将此配置等同于产品切换。
