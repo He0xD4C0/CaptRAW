@@ -437,3 +437,8 @@
 ## 33. CPU回退超时边界（新 Goal Round43）
 
 - WSL stub慢取消sleep5ms+timeout1ms覆盖chmixer与saturationChmixer fallback：均Timeout、usedGpu=false、输出保持sentinel；WSL19/19 0warnings。总CHECK82,160。未做真实GPU设备丢失注入或产品默认路由。
+
+
+## 34. 三算子常驻链 saturation→chmixer→exposure（新 Goal Round44）
+
+- 同Session新midSrv视图，三dispatch链sat.output→chmixer.outputSrv/mid→exposure.midSrv/output，一次输入上传+一次读回，复用cbs/mid无额外显存buffer。GTX1070 provider smoke4097正确性：CPU sat+matrix+×2参考容差0.1、alpha精确、非法EV不写，bad=0 rc0 0warnings；WSL19/19 0warnings。总CHECK82,160；无该三链benchmark/性能门/fallback/DSO。

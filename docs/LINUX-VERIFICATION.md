@@ -518,3 +518,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round43：CPU fallback超时边界
 
 - WSL stub为chmixer/saturationChmixer回退增加超时不写断言；WSL19/19 0warnings。总CHECK82,160。
+
+
+### 新 Goal Round44：三算子常驻链
+
+- saturationChmixerExposureSession新增；Win provider4097 bad=0 rc0 0warnings；WSL19/19 0warnings；总CHECK82,160。无benchmark/性能门/fallback/DSO。
