@@ -362,3 +362,8 @@
 
 - 新增WIN32 DSO `captraw_chmixer_d3d11_module`（id captraw.modules.chmixer.d3d11 v1，operator captraw.chmixer backend D3D11）链接CPU chmixer以沿用0/40/64字节参数解析与primaries/chroma矩阵构建权威；执行走共享Session `chmixerSession`，布局/取消/重载语义同exposure DSO。
 - 真实GTX1070 smoke：40字节RGB矩阵混合/负值clamp/padding、0字节identity clamp、非法参数不写、null/卸载重载，37 checks/0fail，MSVC build0warnings；WSL全量19/19 0warnings，总显式CHECK82,060。64字节primaries路径未专项DSO测试；未做chmixer性能门、WithFallback或产品默认选择，外部GPU高占用未重跑全量ON性能门。
+
+
+## 19. chmixer DSO primaries 与取消补测（新 Goal Round22）
+
+- 真实GTX1070模块smoke扩到53 checks/0fail：新增64字节primaries/chroma参数走CPU权威buildChannelMixerMatrix+GPU矩阵，逐通道与CPU applyChannelMixerRgb误差容限1e-4；非法hue101拒绝；合法40字节payload预取消输出不变。验证了先前未专项覆盖的primaries DSO解码路径与取消边界，build0warnings，总CHECK82,076。未做chmixer性能门/WithFallback/产品默认。
