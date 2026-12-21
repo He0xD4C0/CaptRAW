@@ -297,3 +297,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round33：Electron main v2 bridge / lease protocol / IPC
 
 - 新增 apps/desktop/electron/render-v2-bridge.ts（安全文件 lease reader + engine/host创建/关闭）；main在同时配置CAPTRAW_RENDER_V2_BINARY与CAPTRAW_RENDER_V2_LEASE_DIR时启动，`captraw://lease`委派host、未配置503；IPC render-v2:status/intent；preload暴露独立captrawV2；退出dispose+terminate。测试bridge3项（父仓47/47合组）通过，源node --check通过，git diff --check0；未跑Electron GUI/bundle/tsc，无真实v2产品Core/像素。
+
+
+### 新 Goal Round1（2026-12-21）：真实依赖 typecheck/Electron bundle/全量单测
+
+- 用临时 pnpm 11.25.0 与 `pnpm install --frozen-lockfile` 安装318包（锁文件supply-chain通过；Node v26.13.1对package engines >=24.22.2 <25仅warning）。真实 `pnpm typecheck`：contracts/desktop-core/desktop共5/5 tasks成功，覆盖render-v2 ShellHost、Electron bridge、main/preload与window.captrawV2类型。真实 `pnpm build:ui`：Vite 1798 modules、renderer资产与esbuild main.cjs/preload.cjs生成，3/3 tasks成功（仅有既有chunk size提示）。
+- 首次 `pnpm test:unit` 287 tests：261 pass/8 fail/18 skip；失败1项是art-ui-branding.branding测试硬编码main.ts许可证行号315因新增bridge移到342，7项brush-program为Windows直接spawn带shebang .mjs导致EFTYPE。已修：品牌测试仍断言零violations且唯一允许匹配位于main.ts任意真实行号；brush测试Windows用Node可执行硬链接worker.exe并传脚本路径（fake worker不读资源目录），POSIX保留原路径。重跑两文件13/13通过，全量 **269 pass / 0 fail / 18 skipped**（跳过为固定ART源码树或构建的Core probe二进制不可用）。验证后已清理node_modules、dist、.turbo、临时pnpm工具及失败遗留brush临时目录。

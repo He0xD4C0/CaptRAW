@@ -403,3 +403,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 - 默认不启用任何 v2 路径。仅在启动 Electron 前同时设置 `CAPTRAW_RENDER_V2_BINARY=<v2-jsonl-engine 可执行文件>` 与 `CAPTRAW_RENDER_V2_LEASE_DIR=<lease <leaseId>.bin 所在目录>`；可选 `CAPTRAW_RENDER_V2_ARGS='["--arg1","value"]'`（严格 JSON 字符串数组）。设置不全只记录错误；启动/构造失败会终止已启动子进程、记录错误并退回未配置状态。
 - 启用后 renderer 可调用 `await window.captrawV2.status()` 得到 `{available:true,leases:<当前注册租约数>}`；`await window.captrawV2.submitIntent(intent)` 经 main IPC 调 `RenderV2ShellHost.submitIntent`，返回值由 v2 契约校验。未启用时 `status().available=false`，`submitIntent` 明确拒绝；`fetch('captraw://lease/<encodedId>')` 返回 503 JSON error.code=unavailable。启用后仅注册的 publish 租约可读，未知/过期/释放 404，非 GET 405，坏 URL 400，读/长度错误 502 并带 `x-captraw-lease-error`。
 - 诊断用 fake engine 可用 `CAPTRAW_RENDER_V2_BINARY=<node>`、`CAPTRAW_RENDER_V2_ARGS='["<绝对路径>/tests/support/fake-render-v2-engine.mjs"]'` 与临时 lease 目录（**测试用途，不产生真实像素**）。真实产品 v2 Core 与 renderer 帧消费仍未实现，不能将此配置等同于产品切换。
+
+
+### 真实 TypeScript/Electron 构建验证（新 Goal Round1 更新）
+
+- 此前“未做 tsc/Electron bundle”的边界已部分解除：临时安装锁定依赖后 `pnpm typecheck` 5/5 tasks成功、`pnpm build:ui` 成功产出renderer与Electron main/preload bundles；`pnpm test:unit`修复两处源测试问题后 **269 pass/0 fail/18 skip**。仍未启动真实 Electron GUI/用户可见E2E，无真实v2产品Core/像素生成器；构建/依赖产物已清理。

@@ -33,14 +33,15 @@ test('vector authoring canvas accepts 100 MP and retains the existing 512 MP ima
 async function fixture(run){
  const root=await mkdtemp(join(tmpdir(),'captraw-brush-service-'));let passed=false,service;
  try{
-  const binary=join(root,'worker.mjs');await writeFile(binary,`#!/usr/bin/env node
+  const script=join(root,'worker.mjs'),windows=process.platform==='win32',binary=windows?join(root,'worker.exe'):script;await writeFile(script,`#!/usr/bin/env node
 import {createInterface} from 'node:readline';import {writeFile} from 'node:fs/promises';
 const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');send({event:'ready',engineVersion:${JSON.stringify(ENGINE_VERSION)}});
 createInterface({input:process.stdin}).on('line',async line=>{const q=JSON.parse(line);try{let result={};if(q.method==='prepareBrush'){if(q.params.stroke.flow===0){await writeFile(q.params.output+'.started','');await new Promise(()=>{});}await writeFile(q.params.output,Buffer.from('frozen-unit-coverage'));result={width:40,height:30,seed:{l:50,c:20,h:30,point:{x:.4,y:.5}}};}send({id:q.id,result});}catch(e){send({id:q.id,error:String(e)});}});
 `,{mode:0o700});
+  if(windows)await link(process.execPath,binary);
   let hold,entered;const gate=()=>new Promise(done=>{hold=done;}),publishing=()=>new Promise(done=>{entered=done;});
   const core={async call(method,p){assert.equal(method,'publish');try{await link(p.temporary,p.destination);}catch(e){if(e.code==='EEXIST')return false;throw e;}if(entered){entered();await gate();}await rm(p.temporary,{force:true});return true;}};
-  service=new BrushPreparation(binary,root,root,()=>core);
+  service=new BrushPreparation(binary,windows?script:root,root,()=>core);
   const image={id:'session',path:join(root,'source.png')},a={masks:[]},request=id=>({id,sessionId:image.id,revision:1,stroke:{...stroke(),id,autoMask:{model:'art-deltae-seed-v1',tolerance:10}}});
   await run({root,service,image,a,request,publishing,release:()=>hold?.()});passed=true;
  }finally{await service?.cancel();if(passed)await rm(root,{recursive:true,force:true});else console.error('Retained latest brush service failure:',root);}

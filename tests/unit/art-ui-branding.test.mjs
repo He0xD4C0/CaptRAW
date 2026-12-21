@@ -93,5 +93,6 @@ test('Electron menus and renderer markup keep only the license attribution line'
   }
   assert.deepEqual(violations, [],
     `non-license Electron/asset branding remains:\n${violations.join('\n')}`);
-  assert.deepEqual(allowed, ['apps/desktop/electron/main.ts:315']);
+  assert.equal(allowed.length, 1);
+  assert.match(allowed[0], /^apps\/desktop\/electron\/main\.ts:\d+$/);
 });
