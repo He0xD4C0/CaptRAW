@@ -409,3 +409,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round22：chmixer DSO primaries/取消
 
 - 64字节primaries CPU矩阵对照、非法tweak、预取消补测；smoke53checks/0fail build0warnings，总CHECK82,076。无新性能门。
+
+
+### 新 Goal Round23：chmixer CPU fallback
+
+- chmixerRgbaf32WithFallback新增，WSL stub真实Unsupported→CPU回退断言、WSL19/19 0warnings；Win provider smoke4097 bad=0 rc0 0warnings。总CHECK82,076，未接DSO/性能门。

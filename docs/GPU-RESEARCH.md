@@ -367,3 +367,8 @@
 ## 19. chmixer DSO primaries 与取消补测（新 Goal Round22）
 
 - 真实GTX1070模块smoke扩到53 checks/0fail：新增64字节primaries/chroma参数走CPU权威buildChannelMixerMatrix+GPU矩阵，逐通道与CPU applyChannelMixerRgb误差容限1e-4；非法hue101拒绝；合法40字节payload预取消输出不变。验证了先前未专项覆盖的primaries DSO解码路径与取消边界，build0warnings，总CHECK82,076。未做chmixer性能门/WithFallback/产品默认。
+
+
+## 20. chmixer CPU 回退入口（新 Goal Round23）
+
+- `chmixerRgbaf32WithFallback`延续GPU优先/恢复类错误CPU暂存回退/invalid与取消不回退契约；CPU调用权威applyChannelMixerRgb，alpha与padding不涉及（一次缓冲RGB）。WSL stub实际走UnsupportedPlatform→CPU回退验证负值clamp/alpha/预取消/NaN矩阵，WSL19/19 0warnings；Windows provider smoke重建运行4097 bad=0 rc0 0warnings。未接入DSO/性能门/产品自动选择。
