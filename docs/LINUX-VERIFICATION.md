@@ -455,3 +455,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round31：chmixer单算子负结果
 
 - bench --chmixer 1M/21：0 mismatch/maxAbs0，外部GPU47%负载下CPU3.1509/3.9358ms vs GPU8.3065/12.8758ms，speedup P500.3793×/P950.3057× thresholdPassed=false；仅研究模式不注册门槛/不放宽。build0warnings。
+
+
+### 新 Goal Round32：saturation→chmixer benchmark模式
+
+- --chain-chmixer 1M/21正确性0mismatch maxAbs0.01171875 ok=true，build0warnings；外部GPU98%争用下GPU128.54/144.49ms vs CPU34.14/94.40ms，不能作空闲性能/门槛结论。

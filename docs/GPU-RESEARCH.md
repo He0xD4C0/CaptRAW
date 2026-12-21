@@ -397,3 +397,8 @@
 ## 25. chmixer单算子性能负结果（新 Goal Round31）
 
 - `--chmixer` 1M/21，固定二进分数矩阵CPU applyChannelMixerRgb vs GPU chmixerSession：0 mismatch/maxAbs0；外部GPU约47%负载下CPU P50/P95 3.1509/3.9358ms，GPU 8.3065/12.8758ms，speedup P50 0.3793×/P95 0.3057×，thresholdPassed=false。仅研究模式，不注册为门槛；与exposure一样轻量带宽算子独立上GPU不划算，应作重算术算子链候选。未声称空闲精确性能或通过1.5×。
+
+
+## 26. saturation→chmixer链式benchmark与98%外部争用（新 Goal Round32）
+
+- `--chain-chmixer` 1M/21：CPU sat+矩阵 vs GPU saturationChmixerSession，0 mismatch/maxAbs0.01171875 ok=true；但nvidia-smi显示外部GPU98%占用，GPU P50/P95 128.5443/144.4887ms、CPU34.1383/94.4037ms，speedup0.2656×/0.6534× thresholdPassed=false。该测量受严重共享抢占，不能据此判断链空闲性能，也不能放宽门槛或声称通过；仅证明模式/正确性并记录争用影响。此前空闲时sat→exposure链三次过1.5×，需GPU空闲再测sat→chmixer正式门槛。
