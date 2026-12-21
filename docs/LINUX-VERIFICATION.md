@@ -334,3 +334,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round7：D3D11 DeviceLost 与CPU回退
 
 - 新增DeviceLost/GetDeviceRemovedReason检测与saturation/exposure WithFallback API（恢复类错误回退CPU暂存一次提交；取消/超时/invalid不回退）。WSL nonWindows真实Unsupported→CPU fallback断言通过；Windows GTX1070验证GPU成功usedGpu=true；Win ON24/24、WSL19/19均0warnings。未注入真实设备移除/产品自动选择。
+
+
+### 新 Goal Round8：链式CPU回退与远端libs矩阵
+
+- saturationExposureWithFallback；WSL stub真实验证CPU链回退/预取消，Windows GTX1070验证GPU链auto。Win ON24/24、WSL19/19均0warnings；captraw-libs run50742158303 六jobs全部success。无真实设备移除故障注入/产品路由。

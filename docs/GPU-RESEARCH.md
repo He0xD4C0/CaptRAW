@@ -340,3 +340,8 @@
 ## 14. 设备丢失识别与 CPU 回退 API（新 Goal Round7）
 
 - `captraw::d3d11::Status::DeviceLost=9`；Session入口/Map失败查询`GetDeviceRemovedReason`并标记lost。`saturationRgbaf32WithFallback`/`exposureRgbaf32WithFallback`尝试GPU，恢复类错误回退到CPU暂存结果后一次提交；取消/超时/invalid不回退。WSL stub以UnsupportedPlatform真实走CPU路径，与CPU apply/×2位级一致；Windows GTX1070 auto GPU成功usedGpu=true，Win ON24/24 0warnings、WSL19/19。未向运行中D3D11设备注入真实DEVICE_REMOVED，也未把回退接到产品自动backend选择。
+
+
+## 15. 双算子链 CPU 回退与远端 Lib 矩阵（新 Goal Round8）
+
+- `saturationExposureWithFallback` 沿用GPU成功usedGpu=true/恢复类错误CPU暂存回退/invalid与取消不回退语义；CPU顺序为sat::apply(settings,row)后double exp2(ev)转float，一次memcpy提交。Windows GTX1070验证auto GPU链正确，WSL stub验证真实CPU链回退及预取消不写；Win ON24/24 0warnings、WSL19/19 0warnings。远端 captraw-libs run50742158303 的Ubuntu/Windows shared OFF/ON、Ubuntu GCC ASan+UBSan、provenance六个jobs全部success。仍未实际注入D3D设备移除或接入产品自动路由。
