@@ -66,6 +66,7 @@ export function RenderV2Preview({sessionId,adjustments,busy}:Props){
       await presentRenderV2Frame(currentBundle,target,async value=>{
         if(req!==requestId.current)throw new Error('v2 预览请求已取消');
         await client.acknowledge(value);acknowledged=true;
+        if(req!==requestId.current)throw new Error('v2 预览请求已取消');
       });
       if(req!==requestId.current)return;
       const base=currentBundle.leases.find(item=>item.lease.role==='base');

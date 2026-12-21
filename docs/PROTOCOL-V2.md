@@ -484,3 +484,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - HTMLCanvas首次创建2D context后再次getContext不同colorSpace/colorType会返回旧context。presentRenderV2Frame现检查可选getContextAttributes：rgba8须srgb；float须display-p3+float16；不匹配在ack/改尺寸/put前抛`use a fresh canvas`，不消费租约。未实现自动重建React canvas；调用方需为新颜色模式使用新canvas或先确认上下文。
 - 新单测验证mismatch不ack不draw不改尺寸；源22/22、真typecheck5/5/build:ui、unit **313(295pass/0fail/18skip)**。真实Electron脚本实际同HTMLCanvas先srgb再present P3 float：reuse.rejected=true/ack=false/width7×7/colorSpace srgb且exit0。四正向路径保持。
+
+
+### 预览组件ack等待期间会话切换不再回绘旧帧（新 Goal Round53）
+
+- 代码审查发现`RenderV2Preview.render`在`client.acknowledge`挂起期间sessionId变化/unmount：effect先清空canvas，但旧ack成功后presenter会继续resize/putImageData回绘旧会话；finally因req不匹配不清理。修复ack callback在acknowledge完成后复查req，不匹配抛`v2 预览请求已取消`，presenter在绘制前拒绝；acknowledged已标记避免catch重复ack，session effect仍清空canvas/dispose。真实typecheck5/5、build:ui、unit **313(295pass/0fail/18skip)**。注：当前无活动RAW文档/native engine，无法通过实际按钮直接执行该组件竞态测试；修复经代码路径审查与构建/全量unit回归，未冒充GUI E2E。
