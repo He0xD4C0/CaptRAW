@@ -429,3 +429,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round26：saturation→chmixer常驻链
 
 - 新增saturationChmixerSession正确性；Win provider smoke4097 bad=0 rc0 0warnings，WSL19/19 0warnings。未性能门/DSO/fallback，总CHECK82,076。
+
+
+### 新 Goal Round27：saturation→chmixer CPU fallback
+
+- 新增链式fallback；WSL stub真实CPU回退断言（补include后）19/19 0warnings；Win provider4097 bad=0 rc0 0warnings。总CHECK82,076，未性能门/DSO。

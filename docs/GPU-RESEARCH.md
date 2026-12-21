@@ -387,3 +387,8 @@
 ## 23. 常驻链 saturation→chmixer（新 Goal Round26）
 
 - 同Session复用现有资源与Chmixer矩阵shader新增saturationChmixerSession，一次上传/两次dispatch/一次读回；GTX1070 provider smoke 4097正确性：CPU参考(饱和度后applyChannelMixerRgb)容差0.1、alpha精确、非法矩阵不写，bad=0 rc0 0warnings；WSL19/19 0warnings。未做性能门槛、DSO组合或CPU fallback链入口，仍opt-in。
+
+
+## 24. saturation→chmixer 链式 CPU 回退（新 Goal Round27）
+
+- saturationChmixerWithFallback完成GPU成功usedGpu=true与恢复类错误CPU暂存(sat→matrix)双路径，引用CPU权威。WSL stub真实Unsupported→CPU回退、负clamp/alpha、NaN矩阵invalid验证；Windows GTX1070 provider smoke4097对照CPU参考成功/非法矩阵不写。Win build0warnings、WSL19/19 0warnings，总CHECK82,076，未做性能/故障注入。
