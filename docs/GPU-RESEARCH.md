@@ -321,3 +321,10 @@
 ## 11. 自定义亮度行完整对齐（Round30）
 
 - `captraw::d3d11::saturationSessionRow` 与 `captraw_d3d11` shader支持显式有限luminanceRow[3]（constant buffer32B）；8字节参数/旧API仍默认sRGB行。D3D11饱和度DSO的20字节参数现支持任意有限行，与CPU `sat::apply`同式；非有限行仍拒绝且不写输出。provider smoke覆盖 {0,1,0}/sat-100灰度与NaN行拒绝；模块smoke逐像素对照CPU自定义行，通过 **1966 checks/0fail**。Windows ON全量22/22、0warnings；WSL19/19、0warnings；显式CHECK总79,685。仍单算子opt-in DSO，无默认启用/多算子链/Shell/跨硬件产品验收。
+
+
+## 12. 第二 D3D11 算子：线性曝光（新 Goal Round3）
+
+- 相同持久Session/device/context/buffers/capacity新增 exposure shader（RGB×gain），provider API `exposureSession/exposureRgbaf32Ex/exposureRgbaf32`；ev∈[-16,16]，gain按double exp2后float化，alpha保留，RGB非有限值按乘法语义不拒绝，预算与取消/超时边界继续复用。
+- WIN32 DSO `captraw_exposure_d3d11_module`（module `captraw.modules.exposure.d3d11` v1、operator `captraw.exposure` backend D3D11）支持0字节/EV0位恒等与4字节合法EV，ROI/stride/padding/in-place/取消语义对齐CPU；整数EV精确、分数EV 8eps相对容差。
+- 真实GTX1070测试：exposure module smoke **2338 checks/0fail**、MSVC ON全量23/23（5个D3D11硬件门+18常规）0warnings、WSL非Windows19/19 0warnings；CHECK总82,023。尚未做exposure吞吐门槛、双算子常驻dispatch链或默认启用；当前仍是opt-in算子集合/实验后端。

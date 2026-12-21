@@ -309,3 +309,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - `.github/workflows/ci.yml` 扩展为 Ubuntu-24.04 + windows-latest matrix、支持 `workflow_dispatch` 与 feature 分支 push、checkout 递归子模块；旧 `core-rpc.yml`/`lib-kernel.yml`/`macos-smoke.yml` 的 checkout 也改为 `submodules: recursive`（拆库后 gitlink 不拉子模块导致旧 CI failure）。
 - 首次远端 Windows job 真实暴露 `LICENSE` canonical SHA-256 因 autocrlf CRLF 失配（268 pass/1 fail）；新增 `.gitattributes` 固定 `LICENSE text eol=lf`，不放宽哈希断言。重新推送后 runs：JavaScript checks `50738484660` success（Ubuntu + Windows）；Portable kernel `50738484618` success；Core RPC stack `50738484584` success（Windows Release、Ubuntu Release、Ubuntu GCC ASan+UBSan 全通过）。前面旧 run failure 属修复前证据已保留在 Actions 历史。
+
+
+### 新 Goal Round3：D3D11 曝光第二算子
+
+- 同Session新增exposure shader/provider API与WIN32 DSO `captraw_exposure_d3d11_module`；provider硬件smoke扩整数/分数EV、越界/NaN/Inf拒绝、预取消和一次性；exposure module smoke 2338 checks/0fail。Win ON全量23/23 0warnings、WSL19/19 0warnings、CHECK总82,023。仅算子级验证，未测exposure性能门槛与饱和+曝光常驻链。
