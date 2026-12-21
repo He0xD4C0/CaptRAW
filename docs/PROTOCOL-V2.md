@@ -442,3 +442,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### ImageData 构造适配（新 Goal Round15）
 
 - `renderV2LeaseImage.ts`新增`createRenderV2ImageData(decoded, ImageDataCtor?)`（泛型可注入构造器）：rgba8传Uint8ClampedArray/宽高/`{colorSpace:'srgb'}`；display-p3 half传Float16Array/宽高/`{colorSpace:'display-p3',pixelFormat:'rgba-float16'}`。构造器缺失/非function抛TypeError；不复制decoded.data、不调用putImageData。测试新增假构造器捕获实参校验两分支+缺失拒绝（源6项）；真实typecheck5/5、unit305(287pass/0fail/18skip)、build:ui成功。仍未创建真实Canvas 2D/WebGL纹理、未绘制UI或验证浏览器Float16 ImageData运行时支持。
+
+
+### opt-in renderer 预览组件（新 Goal Round16）
+
+- 新增`RenderV2Preview.tsx`并挂载App stage（Viewport之后），仅当preload `captrawV2.status().available` 时显示按钮/状态/报警/canvas；默认v1且未配置v2时返回null不改Viewport。点击前需当前文档、未busy；每会话单调递增generation（Date.now与上次+1最大），提交intent `{view:{kind:'fit'},displayColorSpace:'srgb',adjustments}`；view组件通过RenderV2FrameClient订阅、读取字节，用presentRenderV2Frame选base lease→decode→createRenderV2ImageData→取2D context→客户端acknowledge成功→才canvas resize/putImageData；失败未ack时组件尝试清理ack并清空canvas；dispose/会话切换递增请求代号、dispose client、清状态。
+- `presentRenderV2Frame`纯函数测试验证ack→put顺序、ack失败不绘制不改canvas尺寸、无base/无context/解码失败在ack前拒绝由调用者清理；lease-image源测试8/8。真实typecheck5/5、build:ui成功、unit307(289pass/0fail/18skip)。App/styles既有v1路径未改逻辑；尚未启动Electron GUI做可见性/可访问性/截图/用户操作E2E，未验证真实浏览器Float16 ImageData或真实产品v2像素。

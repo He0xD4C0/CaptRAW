@@ -374,3 +374,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round15：ImageData 构造适配
 
 - createRenderV2ImageData适配rgba8/srgb与display-p3 float16并注入构造器测试；源6/6，真typecheck5/5、unit305(287pass/18skip)。未putImageData/真实Canvas/浏览器Float16支持验证或UI绘制。
+
+
+### 新 Goal Round16：renderer RenderV2Preview UI
+
+- 新增opt-in RenderV2Preview挂载App，status.available才显示；生成按钮走FrameClient→presentRenderV2Frame（decode→ImageData→ack→canvas put）。lease-image测试8/8、真typecheck5/5、build:ui、unit307(289pass/18skip)。未Electron实机/GUI视觉/E2E及真实Core像素。

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRenderV2ImageData, decodeRenderV2Lease} from '../../apps/desktop/src/lib/renderV2LeaseImage.ts';
+import {createRenderV2ImageData, decodeRenderV2Lease, presentRenderV2Frame} from '../../apps/desktop/src/lib/renderV2LeaseImage.ts';
 
 const rgba8 = (overrides = {}) => ({
   width: 2, height: 2, rowBytes: 8, encoding: 'rgba8', colorSpace: 'srgb', ...overrides,
@@ -9,6 +9,11 @@ const rgba8 = (overrides = {}) => ({
 const half = (overrides = {}) => ({
   width: 2, height: 1, rowBytes: 16, encoding: 'rgba16float-le', colorSpace: 'display-p3',
   ...overrides,
+});
+const lease = (overrides = {}) => ({
+  leaseId: 'lease-fit-1', sessionId: 'session-ui-1', generation: 1, kind: 'fit',
+  role: 'base', x: 0, y: 0, width: 1, height: 1, rowBytes: 4,
+  encoding: 'rgba8', colorSpace: 'srgb', ...overrides,
 });
 
 test('rgba8 copies exact pixels into an independent renderer buffer', () => {
@@ -110,4 +115,66 @@ test('ImageData adapter selects srgb bytes or display-p3 float16 settings', () =
   assert.equal(created.length, 2);
   assert.throws(() => createRenderV2ImageData(bytes, undefined), /constructor is unavailable/);
   assert.throws(() => createRenderV2ImageData(bytes, null), /constructor is unavailable/);
+});
+
+test('present commits after acknowledgement and never draws when ack fails', async () => {
+  const events = [];
+  const baseLease = lease({width: 1, height: 1, rowBytes: 4});
+  const bundle = {
+    terminal: {leases: [baseLease]}, result: {},
+    leases: [{lease: baseLease, bytes: Uint8Array.from([5, 6, 7, 255])}],
+  };
+  class FakeImageData {
+    constructor(data, width, height, settings) {
+      Object.assign(this, {data, width, height, settings});
+    }
+  }
+  const canvas = {
+    width: 99, height: 98,
+    getContext() {
+      return {putImageData(image, x, y) {
+        assert.deepEqual(events, ['ack']);
+        events.push('put');
+        assert.equal(image.width, 1);
+        assert.equal(canvas.width, 1);
+        assert.equal(canvas.height, 1);
+        assert.equal(x, 0);
+        assert.equal(y, 0);
+      }};
+    },
+  };
+  await presentRenderV2Frame(bundle, canvas, async value => {
+    assert.equal(value, bundle);
+    events.push('ack');
+  }, FakeImageData);
+  assert.deepEqual(events, ['ack', 'put']);
+
+  events.length = 0;
+  const untouched = {width: 77, height: 76, getContext() {
+    return {putImageData() { events.push('put'); }};
+  }};
+  await assert.rejects(presentRenderV2Frame(bundle, untouched, async () => {
+    events.push('ack');
+    throw new Error('ack failed');
+  }, FakeImageData), /ack failed/);
+  assert.deepEqual(events, ['ack']);
+  assert.equal(untouched.width, 77);
+  assert.equal(untouched.height, 76);
+});
+
+test('present rejects missing base/context/decode before calling acknowledge', async () => {
+  const leaseBase = lease({width: 1, height: 1, rowBytes: 4});
+  const bundle = {
+    terminal: {leases: [leaseBase]}, result: {},
+    leases: [{lease: leaseBase, bytes: Uint8Array.from([1, 2, 3, 4])}],
+  };
+  let acks = 0;
+  const ack = async () => { ++acks; };
+  const noBase = {...bundle, leases: [{lease: {...leaseBase, role: 'mask'}, bytes: bundle.leases[0].bytes}]};
+  await assert.rejects(presentRenderV2Frame(noBase, {}, ack, class {}), /no base lease/);
+  const noContext = {width: 3, height: 3, getContext() { return null; }};
+  await assert.rejects(presentRenderV2Frame(bundle, noContext, ack, class {}), /context is unavailable/);
+  const badBytes = {...bundle, leases: [{lease: leaseBase, bytes: new Uint8Array(3)}]};
+  await assert.rejects(presentRenderV2Frame(badBytes, noContext, ack, class {}), /length 3, expected 4/);
+  assert.equal(acks, 0);
 });

@@ -6,6 +6,7 @@
 // not perform color-space conversion or claim to support formats that the
 // current 2D canvas path cannot display correctly.
 import type {FrameLeaseV2} from '@captraw/contracts/render-v2';
+import type {RenderV2FrameBundle} from './renderV2FrameClient';
 
 export interface DecodedRenderV2Rgba8 {
   readonly encoding: 'rgba8';
@@ -99,4 +100,33 @@ export function createRenderV2ImageData<T>(
   }
   return new ImageDataCtor(decoded.data, decoded.width, decoded.height,
     {colorSpace: 'display-p3', pixelFormat: 'rgba-float16'});
+}
+
+export interface RenderV2CanvasTarget<T> {
+  width: number;
+  height: number;
+  getContext(contextId: '2d'): {putImageData(image: T, dx: number, dy: number): void} | null;
+}
+
+// Commits a decoded base lease to a 2D canvas only after every consumer ack has
+// succeeded. The caller is responsible for acknowledging the bundle again if
+// this function rejects before that acknowledgement (for example a missing
+// base lease or unavailable 2D context).
+export async function presentRenderV2Frame<T>(
+  bundle: RenderV2FrameBundle,
+  canvas: RenderV2CanvasTarget<T>,
+  acknowledge: (bundle: RenderV2FrameBundle) => Promise<void>,
+  ImageDataCtor?: RenderV2ImageDataConstructor<T>,
+): Promise<T> {
+  const base = bundle.leases.find(item => item.lease.role === 'base');
+  if (base === undefined) throw new Error('published v2 frame has no base lease');
+  const decoded = decodeRenderV2Lease(base.lease, base.bytes);
+  const image = createRenderV2ImageData(decoded, ImageDataCtor);
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('2D canvas context is unavailable');
+  await acknowledge(bundle);
+  canvas.width = decoded.width;
+  canvas.height = decoded.height;
+  context.putImageData(image, 0, 0);
+  return image;
 }
