@@ -414,3 +414,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round23：chmixer CPU fallback
 
 - chmixerRgbaf32WithFallback新增，WSL stub真实Unsupported→CPU回退断言、WSL19/19 0warnings；Win provider smoke4097 bad=0 rc0 0warnings。总CHECK82,076，未接DSO/性能门。
+
+
+### 新 Goal Round24：chmixer fallback Windows GPU路径
+
+- provider smoke新增chmixerRgbaf32WithFallback GPU成功usedGpu=true对照直接结果及非法矩阵不写；4097 bad=0 rc0 0warnings。总CHECK82,076，未接性能/DSO自动回退。

@@ -372,3 +372,8 @@
 ## 20. chmixer CPU 回退入口（新 Goal Round23）
 
 - `chmixerRgbaf32WithFallback`延续GPU优先/恢复类错误CPU暂存回退/invalid与取消不回退契约；CPU调用权威applyChannelMixerRgb，alpha与padding不涉及（一次缓冲RGB）。WSL stub实际走UnsupportedPlatform→CPU回退验证负值clamp/alpha/预取消/NaN矩阵，WSL19/19 0warnings；Windows provider smoke重建运行4097 bad=0 rc0 0warnings。未接入DSO/性能门/产品自动选择。
+
+
+## 21. chmixer fallback 双路径验证（新 Goal Round24）
+
+- Windows真实GTX1070 provider smoke新增chmixerRgbaf32WithFallback成功路径usedGpu=true且输出与直接GPU一致（含NaN/负clamp/alpha），非法矩阵usedGpu=false不写；叠加WSL CPU回退验证，覆盖GPU优先与CPU回退两端。pixels=4097 bad=0 rc0 0warnings，未做性能/DSO自动回退。
