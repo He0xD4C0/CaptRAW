@@ -61,16 +61,21 @@ try{
   await page.evaluate(()=>{
     const bytes=new Uint8Array(16);
     for(let i=0;i<16;i++)bytes[i]=i%4===3?255:(i*13+7)&255;
-    const state={listeners:new Set(),log:[],deferred:[],ackStarted:0,deferAck:false,failAckOnce:false};
-    window.__r54={state,bytes};
+    const p3Values=new Float16Array([1,0.5,0,1,-1,0.25,0,1,0.5,-0.5,0.25,1,2,0,0,1]);
+    const p3Bytes=new Uint8Array(32),p3View=new DataView(p3Bytes.buffer);
+    new Uint16Array(p3Values.buffer).forEach((bits,index)=>p3View.setUint16(index*2,bits,true));
+    const state={listeners:new Set(),log:[],deferred:[],ackStarted:0,deferAck:false,failAckOnce:false,responseBytes:bytes};
+    window.__r54={state,bytes,p3Values};
     state.api={
       async status(){return {available:true,leases:0};},
       onEvent(fn){state.listeners.add(fn);return()=>state.listeners.delete(fn);},
       async submitIntent(intent){
         state.log.push(`submit:${intent.sessionId}`);
+        const p3=intent.displayColorSpace==='display-p3';
+        state.responseBytes=p3?p3Bytes:bytes;
         const lease={leaseId:`lease-${intent.sessionId}`,sessionId:intent.sessionId,
           generation:intent.generation,kind:'fit',role:'base',x:0,y:0,width:4,height:1,
-          rowBytes:16,encoding:'rgba8',colorSpace:'srgb'};
+          rowBytes:p3?32:16,encoding:p3?'rgba16float-le':'rgba8',colorSpace:p3?'display-p3':'srgb'};
         for(const fn of [...state.listeners])fn({event:'render.terminal',sessionId:intent.sessionId,
           generation:intent.generation,jobId:'job-1',kind:'fit',fullWidth:4,fullHeight:1,leases:[lease]});
         return {sessionId:intent.sessionId,generation:intent.generation,artProfile:''};
@@ -85,11 +90,11 @@ try{
     };
     const original=window.fetch.bind(window);
     window.fetch=(url,options)=>String(url).startsWith('captraw://lease/')
-      ? Promise.resolve(new Response(bytes.slice())) : original(url,options);
+      ? Promise.resolve(new Response(state.responseBytes.slice())) : original(url,options);
   });
   await page.evaluate(source);
-  const mount=(sessionId)=>page.evaluate(id=>window.__renderV2PreviewMount.mount({
-    sessionId:id,adjustments:{exposure:0.25},busy:false,api:window.__r54.state.api}),sessionId);
+  const mount=(sessionId,extra={})=>page.evaluate(({id,extra})=>window.__renderV2PreviewMount.mount({
+    sessionId:id,adjustments:{exposure:0.25},busy:false,api:window.__r54.state.api,...extra}),{id:sessionId,extra});
   await mount('session-ok');
   const host=page.locator('[data-test-host="1"]');
   const button=host.getByRole('button',{name:'生成 v2 预览',exact:true});
@@ -141,6 +146,21 @@ try{
       status:document.querySelector('[data-test-host="1"] [role=status]')?.textContent??null,
       log:[...window.__r54.state.log]};
   });
+  await page.evaluate(()=>{window.__r54.state.log.length=0;});
+  await mount('session-p3',{displayColorSpace:'display-p3'});
+  await page.waitForFunction(()=>!document.querySelector('[data-test-host="1"] button')?.disabled);
+  await host.getByRole('button',{name:'生成 v2 预览',exact:true}).click();
+  await host.getByRole('status').waitFor({state:'visible'});
+  const p3=await page.evaluate(()=>{
+    const c=document.querySelector('[data-test-host="1"] canvas');
+    const ctx=c.getContext('2d',{colorSpace:'display-p3',colorType:'float16'});
+    const attrs=ctx.getContextAttributes(),data=ctx.getImageData(0,0,4,1,{colorSpace:'display-p3',pixelFormat:'rgba-float16'}).data;
+    return {width:c.width,height:c.height,colorSpace:attrs.colorSpace,colorType:attrs.colorType,
+      exact:Array.from(data).every((v,i)=>v===window.__r54.p3Values[i]),
+      data:Array.from(data),status:document.querySelector('[data-test-host="1"] [role=status]')?.textContent,
+      alert:document.querySelector('[data-test-host="1"] [role=alert]')?.textContent??null,
+      log:[...window.__r54.state.log]};
+  });
   const expectedLog=['submit:session-ok','ack:lease-session-ok'];
   const ok=success.status?.includes('4 × 1')&&success.width===4&&success.height===1&&success.exact===true&&
     JSON.stringify(success.log)===JSON.stringify(expectedLog)&&race.width===0&&race.height===0&&
@@ -148,8 +168,11 @@ try{
     !race.log.includes('submit:session-after')&&failure.width===0&&failure.height===0&&
     failure.alert?.includes('v2 lease acknowledgements failed')&&failure.status===null&&
     JSON.stringify(failure.log)===JSON.stringify(['submit:session-retry','ack:lease-session-retry','ack:lease-session-retry'])&&
-    retry.width===4&&retry.height===1&&retry.exact===true&&retry.alert===null&&retry.status?.includes('4 × 1');
-  console.log(JSON.stringify({ok,success,race,failure,retry},null,2));
+    retry.width===4&&retry.height===1&&retry.exact===true&&retry.alert===null&&retry.status?.includes('4 × 1')&&
+    p3.width===4&&p3.height===1&&p3.colorSpace==='display-p3'&&p3.colorType==='float16'&&
+    p3.exact===true&&p3.alert===null&&p3.data[1]===0.5&&p3.data[4]===-1&&p3.status?.includes('4 × 1')&&
+    JSON.stringify(p3.log)===JSON.stringify(['submit:session-p3','ack:lease-session-p3']);
+  console.log(JSON.stringify({ok,success,race,failure,retry,p3},null,2));
   await page.evaluate(()=>window.__renderV2PreviewMount.unmount());
   if(ok)code=0;
 }catch(error){

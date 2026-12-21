@@ -500,3 +500,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 ### 预览按钮ack失败/重试不提交部分结果（新 Goal Round55）
 
 - 真实React组件脚本新增：fake ack首次抛错、FrameClient cleanup第二次ack成功。状态：canvas0×0、status=null、alert=`AggregateError: one or more v2 lease acknowledgements failed`（真实client聚合错误），log submit→ack失败→ack cleanup；不绘制部分帧，按钮恢复可用。再次点击：清alert、新submit/ack成功、status `v2 fit 租约帧已绘制 · 4 × 1`、canvas4×1像素exact。完整四段success/race/failure/retry本地exit0 ok=true；仍测试容器+fake API/fetch，非整活动RAW App。
+
+
+### 预览组件可选displayColorSpace与P3实际Canvas（新 Goal Round56）
+
+- `RenderV2Preview`新增可选`displayColorSpace?:DisplayColorSpaceV2`默认srgb（生产App未改），intent使用该值；canvas以`key={displayColorSpace}`按请求颜色空间重建，session effect依赖[sessionId,displayColorSpace]清理/取消/dispose旧请求。避免同一canvas从srgb context切到display-p3/float16被浏览器忽略settings或guard拒绝。
+- 真实React组件测试：同root已有srgb画布后切display-p3，fake返回rgba16float-le/display-p3 4×1半浮点；实际新canvas contextAttributes display-p3/float16，读回16 half `[1,.5,0,1,-1,.25,0,1,.5,-.5,.25,1,2,0,0,1]` exact，alert null/status正确，日志仅新session submit/ack，exit0。typecheck5/5/build:ui/unit313(295pass/18skip)。仍fake API/fetch+测试容器/请求空间显式prop；生产UI仍默认srgb，未提供颜色空间选择器/真实engine协商/ICC。

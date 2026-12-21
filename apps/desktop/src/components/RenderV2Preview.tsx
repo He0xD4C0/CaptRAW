@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Adjustments} from '@captraw/contracts';
-import type {CaptRAWAPIV2} from '@captraw/contracts/render-v2';
+import type {CaptRAWAPIV2,DisplayColorSpaceV2} from '@captraw/contracts/render-v2';
 import {RenderV2FrameClient,type RenderV2FrameBundle} from '../lib/renderV2FrameClient';
 import {presentRenderV2Frame} from '../lib/renderV2LeaseImage';
 
@@ -14,9 +14,9 @@ function getApi():CaptRAWAPIV2|undefined{
   return (globalThis as unknown as {captrawV2?:CaptRAWAPIV2}).captrawV2;
 }
 
-interface Props{sessionId?:string;adjustments?:Adjustments;busy?:boolean;api?:CaptRAWAPIV2}
+interface Props{sessionId?:string;adjustments?:Adjustments;busy?:boolean;api?:CaptRAWAPIV2;displayColorSpace?:DisplayColorSpaceV2}
 
-export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride}:Props){
+export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride,displayColorSpace='srgb'}:Props){
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(false);
   const [shown,setShown]=useState('');
@@ -44,7 +44,7 @@ export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride}:Pro
     clientRef.current=null;
     setLoading(false);setShown('');setError('');
     if(canvas.current){canvas.current.width=0;canvas.current.height=0;}
-  },[sessionId]);
+  },[sessionId,displayColorSpace]);
 
   async function render(){
     const api=apiOverride??getApi(),target=canvas.current;
@@ -60,7 +60,7 @@ export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride}:Pro
     try{
       bundle=await client.request({sessionId,generation:nextGeneration(sessionId),
         adjustments:adjustments as unknown as Record<string,unknown>,
-        view:{kind:'fit'},displayColorSpace:'srgb'});
+        view:{kind:'fit'},displayColorSpace});
       if(req!==requestId.current)return;
       const currentBundle=bundle;
       await presentRenderV2Frame(currentBundle,target,async value=>{
@@ -93,6 +93,6 @@ export function RenderV2Preview({sessionId,adjustments,busy,api:apiOverride}:Pro
     </button>
     {shown&&<span role="status">{shown}</span>}
     {error&&<span role="alert">{error}</span>}
-    <canvas ref={canvas} aria-label="v2 租约帧预览"/>
+    <canvas key={displayColorSpace} ref={canvas} aria-label="v2 租约帧预览"/>
   </section>;
 }

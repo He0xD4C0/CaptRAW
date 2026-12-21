@@ -601,3 +601,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round55远端：run `50760046291` 三jobs success；Windows Hidden Electron脚本failure/retry段通过并exit0。
+
+
+### 新 Goal Round56：React预览显式display-p3路径
+
+- 组件可选displayColorSpace默认srgb，canvas key/effect随空间重建清理；真实同root切P3，新canvas display-p3/float16，16个half读回exact，exit0；typecheck/build/unit313(295pass/18skip)。
