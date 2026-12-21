@@ -506,3 +506,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - `RenderV2Preview`新增可选`displayColorSpace?:DisplayColorSpaceV2`默认srgb（生产App未改），intent使用该值；canvas以`key={displayColorSpace}`按请求颜色空间重建，session effect依赖[sessionId,displayColorSpace]清理/取消/dispose旧请求。避免同一canvas从srgb context切到display-p3/float16被浏览器忽略settings或guard拒绝。
 - 真实React组件测试：同root已有srgb画布后切display-p3，fake返回rgba16float-le/display-p3 4×1半浮点；实际新canvas contextAttributes display-p3/float16，读回16 half `[1,.5,0,1,-1,.25,0,1,.5,-.5,.25,1,2,0,0,1]` exact，alert null/status正确，日志仅新session submit/ack，exit0。typecheck5/5/build:ui/unit313(295pass/18skip)。仍fake API/fetch+测试容器/请求空间显式prop；生产UI仍默认srgb，未提供颜色空间选择器/真实engine协商/ICC。
+
+
+### React预览组件覆盖四种显示空间（新 Goal Round57）
+
+- 真实RenderV2Preview组件脚本同root顺序切换default srgb→display-p3→display-p3-linear→rec709-linear，fake API按intent返回相应rgba8或rgba16float-le租约；每次canvas key重建，context均display-p3/float16（sRGB为srgb），实际按钮click后linear/Rec709读回与OETF/matrix期望容差匹配，alert null、每空间仅新session submit/ack日志，exit0 ok=true。调试仅修测试linear帧从8half增为16half匹配4×1声明（组件正确展示长度16 vs expected32 alert，不掩盖长度校验）。组件本身无新改动。

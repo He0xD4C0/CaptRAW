@@ -609,3 +609,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round56远端：run `50760557673` 三jobs success；Windows hidden Electron真实React组件p3段确认display-p3/float16与exact，之前success/race/failure/retry与canvas脚本保持通过。
+
+
+### 新 Goal Round57：React按钮四显示空间
+
+- 组件脚本增加display-p3-linear与rec709-linear真React点击+canvas重建+期望/日志断言，exit0 oktrue；原success/race/failure/retry/direct p3通过。
