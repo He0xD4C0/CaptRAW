@@ -356,3 +356,9 @@
 
 - 同Session新增chmixer compute shader与64B cbuffer（float4 rows[3]）；`chmixerRgbaf32/chmixerSession`执行row-major有限3×3矩阵RGB混合后逐通道负值clamp至0、无上限、NaN传播、alpha保留，复用设备状态/预算/取消/读回。CPU captraw_chmixer保持矩阵构建唯一权威（RGB/primaries模式），未增加DSO/fallback/性能门。
 - 实测：修正HLSL cbuffer数组寄存器步长后，GTX1070 provider smoke（4097像素）矩阵/负值/NaN/alpha/非法矩阵/一次性全通过bad=0 rc0 0warnings。尝试全量ON时nvidia-smi报告外部GPU占用97%，四个性能门失败；不放宽1.5×标准、不把受干扰数据当验收。仅provider正确性完成，未提交全量通过声明。
+
+
+## 18. D3D11 chmixer 按需 DSO（新 Goal Round21）
+
+- 新增WIN32 DSO `captraw_chmixer_d3d11_module`（id captraw.modules.chmixer.d3d11 v1，operator captraw.chmixer backend D3D11）链接CPU chmixer以沿用0/40/64字节参数解析与primaries/chroma矩阵构建权威；执行走共享Session `chmixerSession`，布局/取消/重载语义同exposure DSO。
+- 真实GTX1070 smoke：40字节RGB矩阵混合/负值clamp/padding、0字节identity clamp、非法参数不写、null/卸载重载，37 checks/0fail，MSVC build0warnings；WSL全量19/19 0warnings，总显式CHECK82,060。64字节primaries路径未专项DSO测试；未做chmixer性能门、WithFallback或产品默认选择，外部GPU高占用未重跑全量ON性能门。

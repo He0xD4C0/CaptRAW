@@ -399,3 +399,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round20：D3D11 chmixer provider
 
 - 增加第三D3D11算子矩阵provider（有限3×3，负clamp/NaN/alpha）。修复HLSL cbuffer float[12]寄存器步长→float4 rows[3]；GTX1070 provider smoke 4097像素bad=0 rc0 0warnings。全量ON因外部GPU 97%占用性能门失败，未放宽/未宣称通过；无DSO/非Win测试新增。
+
+
+### 新 Goal Round21：chmixer D3D11 DSO
+
+- 新增captraw_chmixer_d3d11_module+smoke，GTX1070 37checks/0fail、build0warnings；WSL19/19 0warnings；总CHECK82,060。未测64字节primaries DSO路径/性能门/产品默认。
