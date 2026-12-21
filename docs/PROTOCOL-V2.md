@@ -426,3 +426,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 新增 `apps/desktop/src/lib/renderV2FrameClient.ts`（纯renderer，无Node依赖）：构造接收 `CaptRAWAPIV2`、可注入fetch与timeout；先订阅 `onEvent` 再按其key(session/generation/kind)登记等待并submitIntent，处理事件早于RPC返回的竞态；收到publish terminal后依次fetch `captraw://lease/<encodeURIComponent(id)>`，拒绝`.`/`..`，将非2xx的`x-captraw-lease-error`/JSON message映射错误，验证字节数=rowBytes×height，全部成功才返回 `{terminal,result,leases:[{lease,bytes}]}`。读取失败自动尝试ack该终态全部leases（不让清理错误覆盖主错误）；submit失败/超时清除等待；`acknowledge(bundle)`幂等，只有全部ack成功才记录，失败可重试；`dispose`取消订阅并拒绝挂起请求。
 - 测试新增8项fake API/fetch覆盖竞态、URL编码、多lease失败清理、长度不符、超时可重试、提交失败清理/ack失败重试与dispose。真实依赖 `pnpm typecheck`5/5、`pnpm build:ui`成功、全量unit **298 tests / 280 pass / 0 fail / 18 skip**。仍未把该客户端接到现有renderer UI组件/画布显示或真实产品v2 Core；未运行Electron实机。
+
+
+### FrameClient↔Bridge 软件集成测试（新 Goal Round13）
+
+- 新增`tests/unit/render-v2-frame-client-bridge.test.mjs`：RenderV2FrameClient连接真实createRenderV2Bridge（fake engine子进程），api.submitIntent/ackLease委托host，onPublished经内存listener与preload语义一致，fetch transport直接调用host.handle；fit/detail两次请求分别验证lease bytes与pattern、读取时host已注册、client.acknowledge后hasLease=false/同URL404、最终registeredCount=0与dispose退订。与frame-client 8项合跑9/9通过。仅Node软件集成，不证明Electron主/预加载/IPC实机或真实renderer UI消费；真实fake engine只产生合成2x?合成测试图，非真实RAW像素。

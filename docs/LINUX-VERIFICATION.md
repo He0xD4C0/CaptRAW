@@ -359,3 +359,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round12：renderer v2 frame client
 
 - 新增RenderV2FrameClient（订阅→submit→fetch captraw://lease→长度验证→ack）和8项fake测试；真实typecheck5/5、build:ui、unit298(280pass/0fail/18skip)。未接现有renderer组件/画布/真实产品Core/Electron GUI。
+
+
+### 新 Goal Round13：FrameClient+Bridge 软件集成
+
+- 客户端接真实bridge/fake engine/host.handle，fit+detail读字节→ack→404、registeredCount0、dispose退订，9/9通过。非Electron GUI/真实renderer UI/真实产品Core。
