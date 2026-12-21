@@ -392,3 +392,8 @@
 ## 24. saturation→chmixer 链式 CPU 回退（新 Goal Round27）
 
 - saturationChmixerWithFallback完成GPU成功usedGpu=true与恢复类错误CPU暂存(sat→matrix)双路径，引用CPU权威。WSL stub真实Unsupported→CPU回退、负clamp/alpha、NaN矩阵invalid验证；Windows GTX1070 provider smoke4097对照CPU参考成功/非法矩阵不写。Win build0warnings、WSL19/19 0warnings，总CHECK82,076，未做性能/故障注入。
+
+
+## 25. chmixer单算子性能负结果（新 Goal Round31）
+
+- `--chmixer` 1M/21，固定二进分数矩阵CPU applyChannelMixerRgb vs GPU chmixerSession：0 mismatch/maxAbs0；外部GPU约47%负载下CPU P50/P95 3.1509/3.9358ms，GPU 8.3065/12.8758ms，speedup P50 0.3793×/P95 0.3057×，thresholdPassed=false。仅研究模式，不注册为门槛；与exposure一样轻量带宽算子独立上GPU不划算，应作重算术算子链候选。未声称空闲精确性能或通过1.5×。
