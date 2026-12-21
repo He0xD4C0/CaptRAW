@@ -432,3 +432,8 @@
 ## 32. 扩展测试后的全量26项与链门复测（新 Goal Round42）
 
 - 外部GPU约29%时Windows ON全量 **26/26、0warnings**，包含扩展137-check chmixer module layout/cancel smoke。saturation→chmixer正式门三连：0mismatch/maxAbs0.01171875；GPU P50 9.3614/10.6376/9.5037ms；speedup P50 3.4898×/3.0936×/3.3628×、P95 3.1255×/2.9047×/3.1779×，全部thresholdPassed=true。远端captraw-libs run50753436874六个jobs success，CaptRAW run50753443911三jobs success（隐藏Electron GUI/协议再次success）。
+
+
+## 33. CPU回退超时边界（新 Goal Round43）
+
+- WSL stub慢取消sleep5ms+timeout1ms覆盖chmixer与saturationChmixer fallback：均Timeout、usedGpu=false、输出保持sentinel；WSL19/19 0warnings。总CHECK82,160。未做真实GPU设备丢失注入或产品默认路由。

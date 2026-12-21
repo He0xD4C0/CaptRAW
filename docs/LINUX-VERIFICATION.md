@@ -513,3 +513,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round42：扩展测试后全量复测与CI
 
 - GPU约29%下Win ON全量26/26 0warnings；sat→chmixer门三连P50speedup3.4898/3.0936/3.3628×、P953.1255/2.9047/3.1779×，均通过。captraw-libs run50753436874六jobs success；CaptRAW run50753443911三jobs success含Hidden Electron GUI。本轮仅复测与文档，无产品改动。
+
+
+### 新 Goal Round43：CPU fallback超时边界
+
+- WSL stub为chmixer/saturationChmixer回退增加超时不写断言；WSL19/19 0warnings。总CHECK82,160。
