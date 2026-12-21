@@ -69,3 +69,7 @@ const api: CaptRAWAPI = {
   }
 };
 contextBridge.exposeInMainWorld('captraw', api);
+contextBridge.exposeInMainWorld('captrawV2', {
+  status:()=>invoke('render-v2:status'),
+  submitIntent:(intent:unknown)=>invoke('render-v2:intent',intent),
+});

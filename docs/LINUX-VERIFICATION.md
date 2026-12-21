@@ -292,3 +292,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round32：RenderV2ShellHost 组合层
 
 - desktop-core 新增 RenderV2ShellHost（publish lease注册、discard仅自动ack未注册租约、consumer经 createFetchLeaseReadV2→protocol.handle、最终ack成功注销、dispose/close）。render-v2 shell-host 与 engine/lease/client 合并测试44/44通过；源 node --check通过。尚未在 Electron main实例化、无真实v2产品Core/真实租约文件reader、未执行tsc构建；原生产品仍v1。
+
+
+### Goal Round33：Electron main v2 bridge / lease protocol / IPC
+
+- 新增 apps/desktop/electron/render-v2-bridge.ts（安全文件 lease reader + engine/host创建/关闭）；main在同时配置CAPTRAW_RENDER_V2_BINARY与CAPTRAW_RENDER_V2_LEASE_DIR时启动，`captraw://lease`委派host、未配置503；IPC render-v2:status/intent；preload暴露独立captrawV2；退出dispose+terminate。测试bridge3项（父仓47/47合组）通过，源node --check通过，git diff --check0；未跑Electron GUI/bundle/tsc，无真实v2产品Core/像素。

@@ -14,7 +14,10 @@ import {registerIpc} from './ipc/index.js';
 import type {MainRuntime} from './ipc/context.js';
 import {SYNC_GROUPS} from '@captraw/contracts/synchronize';
 import type { ImageSession, EditDocument, EngineEvent,SourceIdentity,InputProfileOption,ColorProfileSettings } from '@captraw/contracts';
+import type {RenderIntentV2} from '@captraw/contracts/render-v2';
 import {mergeAdjustmentPatch,partialAdjustmentGroups,sourceFrameOpenSnapshot,sourceFramePolicyForDocument} from '@captraw/contracts';
+import {createRenderV2Bridge} from './render-v2-bridge.js';
+import type {RenderV2Bridge} from './render-v2-bridge.js';
 protocol.registerSchemesAsPrivileged([{ scheme: 'captraw', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const backgroundTest=process.env.CAPTRAW_E2E_BACKGROUND==='1';
 if(backgroundTest&&process.env.CAPTRAW_E2E_USER_DATA)app.setPath('userData',resolve(process.env.CAPTRAW_E2E_USER_DATA));
@@ -37,6 +40,7 @@ let batchExporter:BatchExporter;
 let exportPending=false;
 let win: BrowserWindow;
 let engine: NativeEngine | undefined;
+let renderV2Bridge: RenderV2Bridge | undefined;
 let openingEngine:NativeEngine|undefined;
 let comparisonEngine:NativeEngine|undefined;
 let comparisonSequence=0;
@@ -271,8 +275,31 @@ app.whenReady().then(async () => {
   presetPreviewSynchronizer=new Synchronizer(binary,resources,join(cache,'preset-hover'),()=>{},true);
   presetPreview=new PresetPreview(new Presets(join(app.getPath('userData'),'xmp-presets'),{call:(method,params)=>native().call(method,params)},join(cache,'preset-hover'),xmp),presetPreviewSynchronizer);
   batchExporter=new BatchExporter(binary,resources,cache,job=>send({event:'job',job}),xmp);
+  const renderV2Binary=process.env.CAPTRAW_RENDER_V2_BINARY,renderV2LeaseDir=process.env.CAPTRAW_RENDER_V2_LEASE_DIR;
+  if(renderV2Binary&&renderV2LeaseDir){
+    try{
+      let renderV2Args:string[]=[];
+      if(process.env.CAPTRAW_RENDER_V2_ARGS){
+        const parsed:unknown=JSON.parse(process.env.CAPTRAW_RENDER_V2_ARGS);
+        if(!Array.isArray(parsed)||parsed.some(item=>typeof item!=='string'))throw new Error('CAPTRAW_RENDER_V2_ARGS must be a JSON string array');
+        renderV2Args=parsed as string[];
+      }
+      renderV2Bridge=await createRenderV2Bridge({binary:renderV2Binary,args:renderV2Args,leaseDir:renderV2LeaseDir,onError:error=>console.error('Render v2 bridge error:',error)});
+    }catch(error){console.error('Render v2 bridge startup failed:',error);renderV2Bridge=undefined;}
+  }else if(renderV2Binary||renderV2LeaseDir){
+    console.error('Render v2 bridge requires both CAPTRAW_RENDER_V2_BINARY and CAPTRAW_RENDER_V2_LEASE_DIR');
+  }
+  ipcMain.handle('render-v2:status',()=>({available:renderV2Bridge!==undefined,leases:renderV2Bridge?.host.registeredCount()??0}));
+  ipcMain.handle('render-v2:intent',(_event,intent:RenderIntentV2)=>{
+    if(!renderV2Bridge)throw new Error('Render v2 is not configured in this Shell process');
+    return renderV2Bridge.host.submitIntent(intent);
+  });
   protocol.handle('captraw', async request => {
     const url = new URL(request.url);
+    if (url.host === 'lease') {
+      if(!renderV2Bridge)return new Response(JSON.stringify({error:{code:'unavailable',message:'Render v2 is not configured'}}),{status:503,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}});
+      return renderV2Bridge.host.handle(request);
+    }
     if (url.host === 'preview') {
       const key=decodeURIComponent(url.pathname.slice(1));const file = frames.get(key)||comparisonFrames.get(key)||synchronizer.previews.get(key)||presetPreviewSynchronizer.previews.get(key)||objects.previews.get(key);
       if(!file)return new Response('Expired preview', { status: 404 });
@@ -326,4 +353,4 @@ async function confirmQuit(){
   try{const {response}=await dialog.showMessageBox(win,{type:'warning',message:`还有 ${dirtyCount} 张照片的编辑未保存`,detail:'返回工作台可保存编辑。放弃并退出不会修改原始照片或已保存的配方。',buttons:['继续编辑','放弃并退出'],defaultId:0,cancelId:0,noLink:true});if(response===1){quitting=true;app.quit();}}
   finally{checkingQuit=false;}
 }
-app.on('before-quit', event => {if(batchSaver?.active||sessionSaver?.active){event.preventDefault();batchSaver?.cancel();sessionSaver?.cancel();send({event:'save-progress',message:'正在完成当前文件；保存结束后可退出。'});return;}if(dirtyCount&&!quitting){event.preventDefault();void confirmQuit();return;} quitting = true;if(presetPreview&&!presetPreviewStopping){event.preventDefault();presetPreviewStopping=true;void presetPreview.shutdown().catch(error=>console.error('Preset preview shutdown failed:',error)).finally(()=>app.quit());return;}autoPerspective?.cancel();void brushes?.cancel();stopComparison(); objects?.shutdown();synchronizer?.cancel();batchExporter?.shutdown();engine?.terminate();openingEngine?.terminate(); exporter?.terminate();if(exportTemp)rmSync(exportTemp,{force:true}); if (cache) rmSync(cache, { recursive: true, force: true }); });
+app.on('before-quit', event => {if(batchSaver?.active||sessionSaver?.active){event.preventDefault();batchSaver?.cancel();sessionSaver?.cancel();send({event:'save-progress',message:'正在完成当前文件；保存结束后可退出。'});return;}if(dirtyCount&&!quitting){event.preventDefault();void confirmQuit();return;} quitting = true;if(presetPreview&&!presetPreviewStopping){event.preventDefault();presetPreviewStopping=true;void presetPreview.shutdown().catch(error=>console.error('Preset preview shutdown failed:',error)).finally(()=>app.quit());return;}autoPerspective?.cancel();void brushes?.cancel();stopComparison(); objects?.shutdown();synchronizer?.cancel();batchExporter?.shutdown();renderV2Bridge?.host.dispose();void renderV2Bridge?.engine.terminate().catch(error=>console.error('Render v2 shutdown failed:',error));engine?.terminate();openingEngine?.terminate(); exporter?.terminate();if(exportTemp)rmSync(exportTemp,{force:true}); if (cache) rmSync(cache, { recursive: true, force: true }); });
