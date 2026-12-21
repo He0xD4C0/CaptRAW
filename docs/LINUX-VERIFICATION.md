@@ -566,3 +566,6 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round51：rec709-linear Float16预览转换
 
 - decodeRenderV2Lease完成rec709-linear→P3线性矩阵+OETF；源11/11、unit312(294pass/18skip)、typecheck5/5/build:ui；真实Electron Canvas脚本rec709四组all ok=true/exit0，RGBA8/direct P3/P3-linear/Rec709均通过。
+
+
+- Round51远端：JavaScript checks run `50757350676` 三jobs success；Windows runner增强Canvas脚本rec709 ok=true，读回0.91748046875/0.2003173828125/0.70556640625等，linear/direct P3/RGBA8/exact均ok。
