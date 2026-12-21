@@ -155,6 +155,15 @@ try{
     const recOk=recAck&&recAttrs.colorSpace==='display-p3'&&recAttrs.colorType==='float16'&&
       recCanvas.width===4&&recCanvas.height===1&&recRead.data.length===16&&
       recExpected.every((want,i)=>Math.abs(recRead.data[i]-want)<=0.001*(1+Math.abs(want)));
+    const reusedCanvas=document.createElement('canvas');
+    reusedCanvas.width=7;reusedCanvas.height=7;
+    reusedCanvas.getContext('2d',{colorSpace:'srgb'});
+    let reusedAck=false,reuseRejected=false;
+    try{await mod.presentRenderV2Frame(halfBundle,reusedCanvas,async()=>{reusedAck=true;});}
+    catch(error){reuseRejected=/use a fresh canvas/.test(String(error));}
+    const reuse={rejected:reuseRejected,ack:reusedAck,width:reusedCanvas.width,
+      height:reusedCanvas.height,
+      colorSpace:reusedCanvas.getContext('2d').getContextAttributes().colorSpace};
     client.dispose();
     return {log,ackCount:acks.length,bytesLength:frame.leases[0].bytes.length,
       width:canvas.width,height:canvas.height,exact,readLength:read.data.length,
@@ -166,14 +175,17 @@ try{
       linear:{ok:linearOk,ack:linAck,colorSpace:linAttrs.colorSpace,colorType:linAttrs.colorType,
         data:Array.from(linRead.data.slice(0,8)),expected:linExpected},
       rec709:{ok:recOk,ack:recAck,colorSpace:recAttrs.colorSpace,colorType:recAttrs.colorType,
-        data:Array.from(recRead.data.slice(0,16)),expected:recExpected}};
+        data:Array.from(recRead.data.slice(0,16)),expected:recExpected},
+      reuse};
   });
   const expected=['submit','fetch:captraw://lease/lease-fit-1','ack:lease-fit-1','put'];
   const ok=JSON.stringify(result.log)===JSON.stringify(expected)&&
     result.ackCount===1&&result.bytesLength===32&&result.width===4&&result.height===2&&
     result.exact===true&&result.readLength===32&&result.decodedEncoding==='rgba8'&&
     result.decodedColorSpace==='srgb'&&result.listenersAfter===0&&result.float.ok===true&&
-    result.linear.ok===true&&result.rec709.ok===true;
+    result.linear.ok===true&&result.rec709.ok===true&&result.reuse.rejected===true&&
+    result.reuse.ack===false&&result.reuse.width===7&&result.reuse.height===7&&
+    result.reuse.colorSpace==='srgb';
   console.log(JSON.stringify({ok,result},null,2));
   if(ok)code=0;
 }catch(error){

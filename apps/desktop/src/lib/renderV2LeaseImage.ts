@@ -138,7 +138,10 @@ export interface RenderV2CanvasTarget<T> {
   getContext(contextId: '2d', settings?: {
     colorSpace: 'srgb' | 'display-p3';
     colorType?: 'float16';
-  }): {putImageData(image: T, dx: number, dy: number): void} | null;
+  }): {
+    putImageData(image: T, dx: number, dy: number): void;
+    getContextAttributes?(): {colorSpace?: string; colorType?: string};
+  } | null;
 }
 
 // Commits a decoded base lease to a 2D canvas only after every consumer ack has
@@ -159,6 +162,15 @@ export async function presentRenderV2Frame<T>(
     ? canvas.getContext('2d', {colorSpace: 'display-p3', colorType: 'float16'})
     : canvas.getContext('2d', {colorSpace: 'srgb'});
   if (context === null) throw new Error('2D canvas context is unavailable');
+  const attributes = context.getContextAttributes?.();
+  if (attributes !== undefined) {
+    const matches = decoded.encoding === 'rgba8'
+      ? attributes.colorSpace === 'srgb'
+      : attributes.colorSpace === 'display-p3' && attributes.colorType === 'float16';
+    if (!matches) {
+      throw new Error('2D canvas context color attributes do not match frame; use a fresh canvas');
+    }
+  }
   await acknowledge(bundle);
   canvas.width = decoded.width;
   canvas.height = decoded.height;

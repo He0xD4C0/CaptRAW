@@ -246,3 +246,28 @@ test('present requests the float16 display-p3 context for half-float leases', as
   assert.deepEqual(drawn.settings, {colorSpace: 'display-p3', pixelFormat: 'rgba-float16'});
   assert.deepEqual(Array.from(drawn.data), [1, -1, 0.5, 0]);
 });
+
+test('present rejects a reused canvas whose actual context differs before ack or draw', async () => {
+  const h = half({width: 1, height: 1, rowBytes: 8, role: 'base'});
+  const raw = new Uint8Array(8);
+  const bundle = {terminal: {leases: [h]}, result: {}, leases: [{lease: h, bytes: raw}]};
+  class FakeImageData {
+    constructor(data, width, height, settings) {
+      Object.assign(this, {data, width, height, settings});
+    }
+  }
+  const canvas = {width: 7, height: 7, getContext() {
+    return {
+      putImageData() { assert.fail('must not draw into a mismatched context'); },
+      getContextAttributes() { return {colorSpace: 'srgb', colorType: 'unorm8'}; },
+    };
+  }};
+  let acked = false;
+  await assert.rejects(
+    presentRenderV2Frame(bundle, canvas, async () => { acked = true; }, FakeImageData),
+    /use a fresh canvas/,
+  );
+  assert.equal(acked, false);
+  assert.equal(canvas.width, 7);
+  assert.equal(canvas.height, 7);
+});

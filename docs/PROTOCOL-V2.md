@@ -478,3 +478,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 接受rec709-linear：依据CSS Color 4 D65线性sRGB/Rec709→XYZ与XYZ→Display-P3矩阵组合，先线性RGB转Display-P3线性RGB，再应用共用OETF到RGB；alpha保持，不得把linear直接当P3 primaries显示。srgb Float16仍拒绝。矩阵系数与期望单测硬编码，含纯R/G/B与混合(0.5,0.25,0.125)半浮点期望；未做ICC/负超范围裁剪或真实engine profile。
 - lease-image源11/11；typecheck5/5、build:ui、unit **312(294pass/0fail/18skip)**。真实Electron Canvas脚本新增rec709-linear 4×1：读回R≈[0.91748,0.20032,0.13855]、G≈[0.45850,0.98535,0.29834]、B[0,0,0.95947]、混合≈[0.70557,0.54541,0.41064]，alpha1，rec709 ok=true exit0；RGBA8/display-p3/display-p3-linear回归通过。仍fake API/fetch非真实engine/React按钮，未承诺ICC精确匹配。
+
+
+### 复用Canvas上下文属性不匹配保护（新 Goal Round52）
+
+- HTMLCanvas首次创建2D context后再次getContext不同colorSpace/colorType会返回旧context。presentRenderV2Frame现检查可选getContextAttributes：rgba8须srgb；float须display-p3+float16；不匹配在ack/改尺寸/put前抛`use a fresh canvas`，不消费租约。未实现自动重建React canvas；调用方需为新颜色模式使用新canvas或先确认上下文。
+- 新单测验证mismatch不ack不draw不改尺寸；源22/22、真typecheck5/5/build:ui、unit **313(295pass/0fail/18skip)**。真实Electron脚本实际同HTMLCanvas先srgb再present P3 float：reuse.rejected=true/ack=false/width7×7/colorSpace srgb且exit0。四正向路径保持。

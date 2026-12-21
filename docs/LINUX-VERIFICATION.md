@@ -569,3 +569,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 
 - Round51远端：JavaScript checks run `50757350676` 三jobs success；Windows runner增强Canvas脚本rec709 ok=true，读回0.91748046875/0.2003173828125/0.70556640625等，linear/direct P3/RGBA8/exact均ok。
+
+
+### 新 Goal Round52：复用Canvas错配保护
+
+- presentRenderV2Frame在ack前验证实际context属性，mismatch抛fresh canvas；单测不ack不draw，源22/22、unit313(295pass/18skip)、真typecheck/build；真实Electron脚本reuse负测rejected true/ackfalse/7×7/srgb与四正向均exit0。
