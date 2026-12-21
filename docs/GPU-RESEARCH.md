@@ -467,3 +467,8 @@
 ## 39. saturation DSO重叠/逐行取消覆盖（新 Goal Round61）
 
 - saturation D3D11模块smoke 1966→1970checks/0fail/0warnings：非相同重叠视图InvalidArgument不写；取消回调第2次调用返回1时Cancelled全sentinel。三D3D11 DSO（saturation/exposure/chmixer）测试覆盖对齐；总显式CHECK82,168。未改算法/默认路由。
+
+
+## 40. 更新DSO smoke后的空闲全量27项（新 Goal Round62）
+
+- GPU0%时Windows MSVC ON：**27/27、0warnings**，含扩展saturation D3D11 DSO 1970checks/0fail、exposure D3D11 DSO 2342/0、chmixer D3D11 DSO 137/0。三链正式门三轮GPU P50 7.9379/7.9161/7.9826ms，speedup P50 4.4194×/4.4416×/4.3887×、P95 4.4020×/4.0426×/4.2306×，0mismatch/maxAbs0.0234375 thresholdPassed=true。仅测试覆盖增加，未改算法门槛。

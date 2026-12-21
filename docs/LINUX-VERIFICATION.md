@@ -634,3 +634,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round61：saturation DSO重叠/逐行取消
 
 - saturation module smoke1966→1970checks/0fail 0warnings；重叠不写+第2行取消sentinel，与exposure/chmixer覆盖对齐，总CHECK82,168。
+
+
+### 新 Goal Round62：更新DSO测试后的GPU空闲全量27项
+
+- nvidia-smi0%时Win ON 27/27 0warnings；三D3D11 DSO smoke saturation1970/exposure2342/chmixer137全0fail；三链门槛P50speedup4.419/4.442/4.389×、P954.402/4.043/4.231×，全部通过。
