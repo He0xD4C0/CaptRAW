@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile} from 'node:fs/promises';
+import {mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -283,7 +283,7 @@ test('withModelPacks fetches, caches and offline-installs lock model packs', asy
   assert.equal(first.modelPacks[0].id, 'segmentation-small');
   assert.equal(first.modelPacks[0].cached, false);
   const modelFile = join(f.outDir, 'models', `${lock.modelPacks[0].sha256}.bin`);
-  assert.equal(first.modelPacks[0].installedPath, modelFile);
+  assert.equal(first.modelPacks[0].installedPath, await realpath(modelFile));
   assert.deepEqual(await readFile(modelFile), Buffer.from(modelSpec.body));
   await rm(f.outDir, {recursive: true, force: true});
   const cached = await fetchNative({root: f.root, target: f.target, cacheDir: f.cacheDir,
