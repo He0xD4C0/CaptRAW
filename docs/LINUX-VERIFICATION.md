@@ -241,3 +241,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round 5：D3D11 门槛三连跑稳定
 
 - 可选 CTest脚本扩为连续3次 1M/21阈值运行；本机GTX1070实跑全部通过，mismatch0/maxAbsError0.0234375，speedup P50/P95分别为18.3943×/16.3044×、18.4380×/16.3590×、18.8847×/17.9935×；build 0 warnings、CTest 1/1。仍无通用后端/上传/取消预算接入。
+
+
+### Goal Round 6：D3D11 provider 静态库与硬件 smoke
+
+- 新增 `captraw_d3d11`（header `captraw/d3d11.hpp`，src `d3d11_saturation.cpp`，C++17静态库，Windows真实D3D11硬件compute，其它平台stub UnsupportedPlatform）；函数校验null/空/非有限参数与基础重叠区间，alpha保留。`captraw_d3d11_saturation_provider_smoke`（仅WIN32硬件选项）4097像素对CPU参考bad=0、参数错误拒绝；MSVC0 warnings、CTest1/1通过。未接模块/取消/超时/预算/多算子链/生产性能；provider创建资源每次调用，pilot保留常驻测量。
