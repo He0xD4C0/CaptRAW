@@ -533,3 +533,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round46：三链benchmark与正式门
 
 - --triple-chain独立三连P50speedup3.406–3.305–2.857×通过；注册captraw_d3d11_triple_chain_hardware，Win ON27/27 0warnings，新门三轮P503.3237/3.7094/3.7721×、P952.7024/3.5628/3.4798×，0mismatch maxAbs0.0234375全部通过。
+
+
+### 新 Goal Round47：真实Electron中实际Bundle的FrameClient→Canvas绘制验证
+
+- 使用esbuild将仓库真实RenderV2FrameClient/decodeRenderV2Lease/createRenderV2ImageData/presentRenderV2Frame打成8.3KB浏览器IIFE；首次通过page.addScriptTag注入被产品CSP `script-src 'self'`拒绝（安全策略正常，不绕过修改CSP或产品代码）；改用Playwright page.evaluate经CDP执行bundle文本。
+- 真实隐藏Electron45 renderer中：fake公开API同步publish→真实RenderV2FrameClient解决事件/renderer fetch32字节RGBA8→真实presentRenderV2Frame→真实HTMLCanvas/2D putImageData；日志顺序严格 `submit → fetch:captraw://lease/lease-fit-1 → ack:lease-fit-1 → put`，ackCount1，canvas4×2，readImageData32字节与输入逐字节exact=true，decodedEncoding rgba8/srgb，listenersAfter=0；脚本exit0。验证的是实际模块代码在真实ChromiumCanvas的绘制/ack顺序/像素，仍使用fake公开API/fetch而非真实bridge/产品Core，也不是React UI按钮用户操作。清理node_modules/dist/.turbo/temp pnpm/日志及临时bundle/脚本。
