@@ -157,7 +157,7 @@ export class RenderV2LeaseConsumer {
     if (typeof consume !== 'function') {
       throw new TypeError('RenderV2LeaseConsumer consume 必须是函数');
     }
-    const release = this.ackSource.retainLease(parsed);
+    const release = this.retainLease(parsed);
     let result: T | undefined;
     let primaryFailed = false;
     let primaryError: unknown;
@@ -179,6 +179,24 @@ export class RenderV2LeaseConsumer {
     if (primaryFailed) throw primaryError;
     if (releaseFailed) throw releaseError;
     return result as T;
+  }
+
+  // Acquires one independent consumer hold. The returned function is
+  // idempotent and performs the final ack after this hold (and all others)
+  // release. Callers that only need a one-shot acknowledgement can invoke it
+  // immediately; a transport failure is propagated and can be retried only by
+  // acquiring a fresh hold.
+  retainLease(lease: FrameLeaseV2): () => Promise<FrameAckResultV2 | null> {
+    const parsed = parseFrameLeaseV2(lease);
+    const release = this.ackSource.retainLease(parsed);
+    let begun = false;
+    let pending: Promise<FrameAckResultV2 | null> | null = null;
+    return () => {
+      if (begun) return pending ?? Promise.resolve(null);
+      begun = true;
+      pending = Promise.resolve().then(() => release());
+      return pending;
+    };
   }
 }
 

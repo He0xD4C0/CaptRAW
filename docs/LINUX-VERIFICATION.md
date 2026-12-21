@@ -349,3 +349,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round10：v2 publish终态事件桥
 
 - bridge onPublished→main webContents.send('render-v2:event')→preload captrawV2.onEvent订阅/取消；类型契约与测试补齐（发布时host已注册lease）。typecheck5/5、build:ui3/3、unit290（272pass/0fail/18skip），产物清理。未做Electron GUI实机或真实renderer UI帧消费。
+
+
+### 新 Goal Round11：renderer ack 闭环
+
+- Consumer公开幂等retainLease；Host.ackLease单次retain/release+最终注销；main IPC render-v2:ack、preload captrawV2.ackLease、类型契约；bridge真实fake engine测试ack true/lease false/404。源46/46，真依赖typecheck5/5、build:ui、unit290(272pass/18skip)。产物清理，未做真实UI消费/Electron GUI。

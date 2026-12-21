@@ -124,6 +124,16 @@ export class RenderV2ShellHost {
     return this.consumer.useLease(lease, consume);
   }
 
+  // One-shot acknowledgement for a renderer that fetched lease bytes itself
+  // over captraw://lease. The final engine frame.ack result is returned and a
+  // successful final acknowledgement unregisters the protocol entry.
+  async ackLease(lease: FrameLeaseV2): Promise<FrameAckResultV2 | null> {
+    if (this.disposed) {
+      throw new Error('render v2 shell host is closed');
+    }
+    return this.consumer.retainLease(lease)();
+  }
+
   // Removes protocol registrations and listeners without terminating the
   // engine (useful when replacing only the Shell transport).
   dispose(): void {

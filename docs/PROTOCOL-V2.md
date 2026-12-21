@@ -414,3 +414,9 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - `RenderV2BridgeOptions` 增可选 `onPublished(event)` 并传给`RenderV2ShellHost`；Electron main创建bridge时回调通过`win.webContents.send('render-v2:event', event)`转发publish终态（host已先注册lease）。`CaptRAWAPIV2`新增`onEvent(listener: (event: RenderTerminalEventV2)=>void): ()=>void`，preload通过`ipcRenderer.on('render-v2:event')`订阅并返回removeListener取消函数；原status/submitIntent不变。
 - 测试：render-v2-bridge.test在真实fake engine子进程发布后断言onPublished收到lease-fit-1且host.hasLease为true；源bridge+shell-host9/9通过。重新安装锁定依赖后真实`pnpm typecheck`5/5、`pnpm build:ui`3/3、全量`pnpm test:unit` **290 tests/272 pass/0 fail/18 skip**。验证后node_modules/dist/.turbo与临时pnpm清理。仍未启动Electron GUI或真实renderer组件消费该事件/绘制租约帧。
+
+
+### renderer 租约确认 `captrawV2.ackLease`（新 Goal Round11）
+
+- `RenderV2LeaseConsumer.retainLease(lease)` 公开单消费者 hold，返回幂等 release（最终持有者释放时发送唯一 frame.ack）；`useLease` 复用它。`RenderV2ShellHost.ackLease(lease)` 做一次 retain→release，完整 FrameLeaseV2 先经 parseFrameLeaseV2，关闭后拒绝，成功最终 ack 后注销 protocol lease。Electron main新增IPC `render-v2:ack`，preload `captrawV2.ackLease(lease)`，类型契约同步。renderer现可 onEvent→fetch captraw://lease→解码使用→ackLease 释放。
+- 测试：bridge detail事件真实子进程租约经 host.handle 200后，用 onPublished 的完整 lease metadata 调 host.ackLease得到acknowledged=true，host.hasLease false，随后handle返回404。源render-v2套件46/46；真实依赖typecheck5/5、build:ui成功、unit290(272pass/0fail/18skip)。未导致重复ack或残留注册；验证后产物清理。仍未接入真实renderer组件/GUI/真实v2核心。

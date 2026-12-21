@@ -78,5 +78,6 @@ const apiV2: CaptRAWAPIV2 = {
     ipcRenderer.on('render-v2:event',handler);
     return()=>ipcRenderer.removeListener('render-v2:event',handler);
   },
+  ackLease:lease=>invoke('render-v2:ack',lease),
 };
 contextBridge.exposeInMainWorld('captrawV2', apiV2);

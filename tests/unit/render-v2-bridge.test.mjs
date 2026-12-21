@@ -125,11 +125,12 @@ test('bridge starts fake engine, serves lease files and unregisters after consum
 
   await bridge.host.submitIntent(intent('detail', 1));
   await until(() => bridge.host.hasLease('lease-detail-1'), 'detail registered');
+  await until(() => published.length === 2, 'detail publish callback');
   const detail = await bridge.host.handle(leaseProtocolUrlV2('lease-detail-1'));
   assert.deepEqual(new Uint8Array(await detail.arrayBuffer()), pattern(5));
-  assert.equal((await bridge.engine.ackLease({
-    leaseId: 'lease-detail-1', sessionId: SESSION, generation: 1,
-  })).acknowledged, true);
+  assert.equal((await bridge.host.ackLease(published[1].leases[0])).acknowledged, true);
+  assert.equal(bridge.host.hasLease('lease-detail-1'), false);
+  assert.equal((await bridge.host.handle(leaseProtocolUrlV2('lease-detail-1'))).status, 404);
 
   await bridge.host.submitIntent(intent('fit', 2));
   await until(() => bridge.host.hasLease('lease-fit-2'), 'generation2 registered');

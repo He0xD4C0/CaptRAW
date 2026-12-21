@@ -298,6 +298,10 @@ app.whenReady().then(async () => {
     if(!renderV2Bridge)throw new Error('Render v2 is not configured in this Shell process');
     return renderV2Bridge.host.submitIntent(intent);
   });
+  ipcMain.handle('render-v2:ack',(_event,lease:Parameters<RenderV2Bridge['host']['ackLease']>[0])=>{
+    if(!renderV2Bridge)throw new Error('Render v2 is not configured in this Shell process');
+    return renderV2Bridge.host.ackLease(lease);
+  });
   protocol.handle('captraw', async request => {
     const url = new URL(request.url);
     if (url.host === 'lease') {
