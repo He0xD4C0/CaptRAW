@@ -434,3 +434,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round27：saturation→chmixer CPU fallback
 
 - 新增链式fallback；WSL stub真实CPU回退断言（补include后）19/19 0warnings；Win provider4097 bad=0 rc0 0warnings。总CHECK82,076，未性能门/DSO。
+
+
+### 新 Goal Round28：真实 Electron 隐藏窗口 GUI 验证
+
+- 根因：Round19/25旧PID清理卡住导致新端口实例未启；本轮Node独立detached进程启动9335成功。先发现CAPTRAW_E2E_USER_DATA放系统TEMP时Electron报EPERM mkdir preview-cache导致whenReady未处理拒绝、无BrowserWindow；改用仓库工作区普通权限临时userData/lease后真实renderer加载成功。
+- `chromium.connectOverCDP`连接真实CaptRAW Electron45隐藏窗口，目标`captraw://app/index.html` title CaptRAW，无`ELECTRON_RUN_AS_NODE`、带`--no-sandbox --disable-gpu --remote-debugging-port=9335`。Playwright可访问性/角色定位验证欢迎页`Render v2 预览`region可见、`生成 v2 预览`按钮可见且真实disabled、canvas可访问名`v2 租约帧预览`可见、面板boundingBox约321.6×207.4、`window.captrawV2`含ackLease/onEvent/status/submitIntent、`status()={available:true,leases:0}`、无pageerror/consoleerror。这为真实隐藏GUI窗口的DOM/可访问性/布局证据。隐藏窗口Playwright screenshot在fonts loaded后超时，未取得截图；无active文档所以不能点击按钮验证租约绘制/像素，不冒充active编辑/可见桌面/人工验收。新测试进程均清理，仅历史PID20216仍在；仓库node_modules/dist/.turbo/临时目录已清理。
