@@ -223,3 +223,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Goal Round 2：D3D11 backend 枚举 ABI 增量
 
 - 新增 `CAPTRAW_BACKEND_D3D11=3`/`CAPTRAW_BACKEND_FLAG_D3D11=0x4`，更新 manifest/operator 校验；旧值不变。kernel smoke 292→295、Lib MSVC **18/18、0 warnings**、总 checks **77,719**。lib commit `bb6a26d`并push，父pin更新。仍是能力声明/校验，未实现 D3D11 产品模块/通用后端；Round1 的D3D11饱和度pilot实测18.86×/24.98×通过门槛保留。
+
+
+### Goal Round 3：D3D11 硬件阈值固化为可选 CTest
+
+- Lib 新增 `CAPTRAW_ENABLE_HARDWARE_GPU_TESTS`（默认 OFF）与 `tests/d3d11_saturation_threshold_check.cmake`：开启时注册 `captraw_d3d11_saturation_hardware`，验证 4097像素非对齐 smoke（0 mismatch）与 1M/21样本 thresholdPassed=true/rc0/backend d3d11/cs_5_0；修正target位置使MSVC警告选项生效。本机 MSVC开启实跑CTest 1/1通过1.14s、编译0 warnings；默认仍不注册硬件测试，防无GPU CI假通过。未改生产后端，未跑Actions远端。
