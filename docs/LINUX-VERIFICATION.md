@@ -480,3 +480,9 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round36：saturation→chmixer正式门与全量26/26
 
 - 注册captraw_d3d11_chain_chmixer_hardware；独立三连P50speedup3.351–3.386×/P953.204–3.355×通过；全量ON26/26 0warnings，新门三连P50 2.491–2.979×/P952.372–3.630×，0mismatch maxAbs0.01171875全部通过。
+
+
+### 新 Goal Round37：远端 CI 复核
+
+- 连续新增chmixer provider/DSO/fallback、内存统计与总量预算后，captraw-libs main run50751771746六jobs全success：Windows/Ubuntu shared OFF/ON、Ubuntu GCC ASan+UBSan static、ART provenance structural validation。
+- 父仓feat/kernel-rpc-gpu-legacy run50751779744 JavaScript checks Windows+Ubuntu均success。远端Ubuntu/Windows静态/共享矩阵全绿。ART-IMPORTS仍9项，没有固定版上游归档/新源码切片环境，不伪造新增import；其余macOS/真实产品Core仍待完成。
