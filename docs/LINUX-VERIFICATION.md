@@ -314,3 +314,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round3：D3D11 曝光第二算子
 
 - 同Session新增exposure shader/provider API与WIN32 DSO `captraw_exposure_d3d11_module`；provider硬件smoke扩整数/分数EV、越界/NaN/Inf拒绝、预取消和一次性；exposure module smoke 2338 checks/0fail。Win ON全量23/23 0warnings、WSL19/19 0warnings、CHECK总82,023。仅算子级验证，未测exposure性能门槛与饱和+曝光常驻链。
+
+
+### 新 Goal Round4：D3D11 常驻双算子链门槛
+
+- Session增mid/output SRV/exposureCb，新增`saturationExposureSession`一次上传+saturation/exposure两次dispatch+一次读回；bench支持--chain、可选CTest `captraw_d3d11_chain_hardware`。GTX1070三连0mismatch/maxAbs0.046875、speedup P504.07×/3.03×/3.11×与P953.07×/6.69×/3.02×均过1.5×；Windows ON24/24 0warnings、WSL19/19 0warnings。显式opt-in链，未默认启用或产品集成。

@@ -328,3 +328,10 @@
 - 相同持久Session/device/context/buffers/capacity新增 exposure shader（RGB×gain），provider API `exposureSession/exposureRgbaf32Ex/exposureRgbaf32`；ev∈[-16,16]，gain按double exp2后float化，alpha保留，RGB非有限值按乘法语义不拒绝，预算与取消/超时边界继续复用。
 - WIN32 DSO `captraw_exposure_d3d11_module`（module `captraw.modules.exposure.d3d11` v1、operator `captraw.exposure` backend D3D11）支持0字节/EV0位恒等与4字节合法EV，ROI/stride/padding/in-place/取消语义对齐CPU；整数EV精确、分数EV 8eps相对容差。
 - 真实GTX1070测试：exposure module smoke **2338 checks/0fail**、MSVC ON全量23/23（5个D3D11硬件门+18常规）0warnings、WSL非Windows19/19 0warnings；CHECK总82,023。尚未做exposure吞吐门槛、双算子常驻dispatch链或默认启用；当前仍是opt-in算子集合/实验后端。
+
+
+## 13. 常驻双算子链 saturation → exposure（新 Goal Round4）
+
+- 同一持久D3D11 Session新增中间GPU buffer/UAV、saturation输出SRV、独立exposure常量缓冲与 `saturationExposureSession`：一次输入上传→saturation dispatch写output→exposure dispatch从output读并写mid→一次copy/readback。取消/超时边界与不写部分输出继承单算子；显式亮度行与EV均须有限/范围合法。
+- 真实GTX1070 1M/21连续3次：0 mismatch/maxAbsError0.046875；CPU P50/P95与GPU P50/P95分别：42.55/49.61ms vs10.45/16.15ms（speedup P504.072×/P953.072×）、31.35/109.14ms vs10.36/16.32ms（3.026×/6.688×）、30.86/36.98ms vs9.92/12.24ms（3.111×/3.021×），三次均过1.5×。Windows ON全量24/24 0warnings、WSL19/19 0warnings。
+- 对比：saturation单算子端到端GPU约7.85–8.31ms P50，双算子约9.9–10.45ms，增加约2ms；仍为显式opt-in链，不自动选择算子/默认切后端，未验证更多算子图、设备丢失回退或跨厂商硬件。
