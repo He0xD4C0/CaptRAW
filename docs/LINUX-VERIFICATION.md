@@ -629,3 +629,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round60：exposure DSO重叠/逐行取消
 
 - smoke2338→2342checks/0fail 0warnings；重叠拒绝不改写+第2行取消sentinel；总CHECK82,164。
+
+
+### 新 Goal Round61：saturation DSO重叠/逐行取消
+
+- saturation module smoke1966→1970checks/0fail 0warnings；重叠不写+第2行取消sentinel，与exposure/chmixer覆盖对齐，总CHECK82,168。

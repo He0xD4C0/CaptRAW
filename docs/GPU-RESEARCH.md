@@ -462,3 +462,8 @@
 ## 38. exposure DSO 重叠/逐行取消覆盖（新 Goal Round60）
 
 - exposure D3D11 module smoke增至2342checks/0fail/0warnings：input/output不共享同data但重叠→InvalidArgument且buffer不变；第二行取消→Cancelled不提交输出。JSON线协议取消仍任务协作式；总显式CHECK82,164。仅测试覆盖未改算法。
+
+
+## 39. saturation DSO重叠/逐行取消覆盖（新 Goal Round61）
+
+- saturation D3D11模块smoke 1966→1970checks/0fail/0warnings：非相同重叠视图InvalidArgument不写；取消回调第2次调用返回1时Cancelled全sentinel。三D3D11 DSO（saturation/exposure/chmixer）测试覆盖对齐；总显式CHECK82,168。未改算法/默认路由。
