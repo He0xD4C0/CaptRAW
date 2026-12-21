@@ -267,3 +267,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - `captraw_d3d11` 新增 Session/Options API 与 BudgetExceeded/AllocationFailed；复用 D3D11 hardware device/context/shader/动态 input/output staging/views，按请求容量翻倍分配且失败保留旧资源；上限默认256MiB、显式[16B,1GiB] 16倍数；会话串行、取消/超时边界不复制输出，全零 identity在预算检查前恒等复制。一次性API改走默认会话。
 - 新测试覆盖容量0→增长、两次GPU结果对照CPU、预算64像素时65像素BudgetExceeded且容量/输出保持、identity仍可复制、取消/超时及非法参数；GTX1070硬件CTest通过bad=0、MSVC0 warnings；WSL GCC15全量19/19 0 warnings。总CHECK仍77,719未改旧测试。仍缺模块/通用后端/吞吐基准/跨硬件与上层接入。
+
+
+### D3D11 Session 端到端硬件 gate
+
+- `captraw_d3d11_session_bench` 用持久会话含每次输入上传/输出读回，可选CTest `captraw_d3d11_session_hardware` 按4097 smoke+1M/21三连门槛；GTX1070本机全过（0 mismatch/maxAbs0.0234375），CPU约29.5–29.6ms/GPU约7.85–8.31ms P50，speedup P503.56–3.76×/P952.80–3.72×，MSVC0warnings。已记录到GPU-RESEARCH §8。

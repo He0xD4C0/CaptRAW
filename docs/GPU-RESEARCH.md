@@ -298,3 +298,8 @@
 - 新 `lib/tools/d3d11_saturation_pilot.cpp` + CMake WIN32 target `captraw_d3d11_saturation_pilot`（链接 captraw_saturation/d3d11/d3dcompiler/dxgi）；D3D11 hardware device FL11.0，运行期 D3DCompile `cs_5_0`，CPU 规范调用 captraw::sat::apply(sat+50,vib+20,默认sRGB亮度行)，GPU 同公式 float32 `pow`、caption noise 下界1/65536，输入/输出 StructuredBuffer+staging。
 - GTX 1070 实测 1M pixels/21 样本：**mismatches=0、maxAbsoluteError=0.0234375（容差0.25）、thresholdPassed=true、exit0**；CPU P50/P95 **30.9175/43.8055 ms**，GPU **1.6389/1.7534 ms**，speedup P50 **18.8648×**/P95 **24.9832×**，requiredSpeedup1.5。4096×5 smoke：0 mismatch/maxAbs 0.015625、speedup1.641×/1.323×（不达门槛但仅smoke）。
 - 结论：此 GTX1070（Pascal）上，**D3D11 Compute 对算术密集型真实像素算子是有效加速路径**；它不依赖缺失的 Vulkan loader/注册或 CUDA/OpenCL。当前仍为 opt-in pilot：未实现通用生产后端、多算子驻留链调度/缓存、取消/超时/设备丢失、预算、模块 ABI/backend enum、跨厂商硬件与端到端上传读回产品路径验收，不得据此启用默认 GPU。Vulkan 曝光 pilot 的通过硬件枚举/0 mismatch/不达门槛证据仍保留作对照。
+
+
+## 8. Goal Round28：D3D11 持久 Session 与端到端吞吐
+
+- 新增 `captraw_d3d11` Session/SessionOptions API 与显式显存预算；`captraw_d3d11_session_bench` 测量每次调用上传+compute+读回，而非只测常驻缓冲区域。真实 GTX1070、1,048,576 pixels/21样本、连续3次 `--require-threshold` 均通过：0 mismatch/maxAbs0.0234375；CPU P50/P95 29.53/30.30ms、29.63/34.63ms、29.62/30.69ms；GPU 7.85/8.42ms、8.30/9.31ms、8.31/10.95ms；speedup P50 **3.76×/3.57×/3.56×**、P95 **3.60×/3.72×/2.80×**（门槛1.5×）。常驻 pilot 16–19× 对照显示上传/读回占主要耗时；当前仍为单算子会话 gate，未接产品Shell/多算子链/预算压力与跨硬件。
