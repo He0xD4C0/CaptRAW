@@ -447,3 +447,8 @@
 ## 35. 三算子链 CPU 回退（新 Goal Round45）
 
 - saturationChmixerExposureWithFallback完成GPU优先/恢复类错误CPU暂存/取消超时非法不回退；WSL stub真实Unsupported→CPU回退数值位一致/alpha/非法EV不写；Windows GTX1070 provider smoke GPU成功usedGpu=true与CPU参考一致、非法EV不写，4097 bad=0 rc0 0warnings，WSL19/19 0warnings，总CHECK82,160。未接DSO/性能门/产品默认。
+
+
+## 36. 三算子常驻链 performance gate（新 Goal Round46）
+
+- 新增`--triple-chain` benchmark与正式CTest `captraw_d3d11_triple_chain_hardware`：一次上传三dispatch一次读回（sat→chmixer→exposure），CPU三步参考。独立三连speedup P503.4059×/3.3049×/2.8568×、P952.2208×/3.0034×/3.2508×；Windows ON全量 **27/27 0warnings**，门内三连GPU P50 10.8601/9.5094/9.3639ms、speedup P50 3.3237×/3.7094×/3.7721×、P952.7024×/3.5628×/3.4798×，0mismatch/maxAbs0.0234375全部通过。说明把多个轻量矩阵/曝光算子串在重饱和后常驻可维持约3.3–3.8×P50收益，无需读回中间帧；未做DSO/产品自动图。

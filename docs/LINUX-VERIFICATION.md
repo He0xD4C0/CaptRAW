@@ -528,3 +528,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round45：三链CPU fallback
 
 - saturationChmixerExposureWithFallback；WSL stub CPU路径与Win provider GPU成功均通过，Win4097 bad=0 rc0 0warnings/WSL19/19 0warnings，总CHECK82,160。
+
+
+### 新 Goal Round46：三链benchmark与正式门
+
+- --triple-chain独立三连P50speedup3.406–3.305–2.857×通过；注册captraw_d3d11_triple_chain_hardware，Win ON27/27 0warnings，新门三轮P503.3237/3.7094/3.7721×、P952.7024/3.5628/3.4798×，0mismatch maxAbs0.0234375全部通过。
