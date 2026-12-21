@@ -475,3 +475,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round35：Windows ON全量25/25恢复通过
 
 - 外部GPU36%时重跑：25/25 CTest、0warnings。pilot三连P50 speedup10.62–12.11×/P959.13–9.28×；session saturation三连3.27–3.31×/3.11–3.13×；saturation→exposure链三连3.37–3.44×/3.03–3.15×，全部0 mismatch且thresholdPassed=true。显式确认chmixer新增代码未回归既有硬件门槛；单算子chmixer/exposure仍不注册性能门。
+
+
+### 新 Goal Round36：saturation→chmixer正式门与全量26/26
+
+- 注册captraw_d3d11_chain_chmixer_hardware；独立三连P50speedup3.351–3.386×/P953.204–3.355×通过；全量ON26/26 0warnings，新门三连P50 2.491–2.979×/P952.372–3.630×，0mismatch maxAbs0.01171875全部通过。

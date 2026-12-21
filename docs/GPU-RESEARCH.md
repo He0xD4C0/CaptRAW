@@ -417,3 +417,8 @@
 ## 29. Windows全量性能门恢复通过（新 Goal Round35）
 
 - 外部GPU占用降至约36%时重跑Windows MSVC ON全量：**25/25 CTest通过、0 warnings**（含chmixer provider/module、session内存统计与总量预算、fallback断言）。饱和pilot三连：0 mismatch/maxAbs0.0234375，gpu P50 2.48–2.85ms，speedup P50 10.62–12.11×/P95 9.13–9.28× thresholdPassed=true。session saturation三连：0mismatch/maxAbs0.0234375，gpu P50约9.01–9.11ms，speedup P50 3.27–3.31×/P95 3.11–3.13×通过。saturation→exposure常驻链三连：0mismatch/maxAbs0.046875，gpu P50约8.73–8.96ms，speedup P50 3.37–3.44×/P95 3.03–3.15×通过。chmixer单算子/exposure单算子仍仅研究负结果未注册门；新chmixer链benchmark在先前98%争用数据不作本征结论。
+
+
+## 30. saturation→chmixer正式硬件门槛（新 Goal Round36）
+
+- CTest `captraw_d3d11_chain_chmixer_hardware`正式注册，执行相同4097 odd smoke与三轮1M/21 `--require-threshold`。独立三轮P50 speedup3.351×/3.386×/3.355×、P953.204×/3.355×/3.269×；Windows ON全量26/26、0warnings，其中该gate三轮GPU P50分别为11.6707/13.1109/11.2199ms，speedup P50 2.7935×/2.4911×/2.9790×、P952.3716×/2.5266×/3.6296×，全部0mismatch/maxAbs0.01171875且thresholdPassed=true。与空闲/较低负载下sat→exposure 3.37–3.44×相当，说明重算子主导下第二矩阵算子有常驻链收益；单算子chmixer仍0.38×研究负结果，不应单独上GPU。
