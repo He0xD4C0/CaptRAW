@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decodeRenderV2Lease} from '../../apps/desktop/src/lib/renderV2LeaseImage.ts';
+import {createRenderV2ImageData, decodeRenderV2Lease} from '../../apps/desktop/src/lib/renderV2LeaseImage.ts';
 
 const rgba8 = (overrides = {}) => ({
   width: 2, height: 2, rowBytes: 8, encoding: 'rgba8', colorSpace: 'srgb', ...overrides,
@@ -79,4 +79,35 @@ test('float decode preserves non-finite half values without clamping', () => {
   assert.equal(decoded.data[1], Infinity);
   assert.equal(decoded.data[2], -Infinity);
   assert.equal(decoded.data[3], 1);
+});
+
+test('ImageData adapter selects srgb bytes or display-p3 float16 settings', () => {
+  const created = [];
+  class FakeImageData {
+    constructor(data, width, height, settings) {
+      Object.assign(this, {data, width, height, settings});
+      created.push(this);
+    }
+  }
+  const bytes = decodeRenderV2Lease(rgba8({width: 1, height: 1, rowBytes: 4}),
+    Uint8Array.from([1, 2, 3, 255]));
+  const byteImage = createRenderV2ImageData(bytes, FakeImageData);
+  assert.equal(byteImage.width, 1);
+  assert.equal(byteImage.height, 1);
+  assert.equal(byteImage.data, bytes.data);
+  assert.deepEqual(byteImage.settings, {colorSpace: 'srgb'});
+
+  const halfBytes = new Uint8Array(16);
+  const view = new DataView(halfBytes.buffer);
+  [0x3c00, 0xbc00, 0x0000, 0x3c00].forEach((value, index) =>
+    view.setUint16(index * 2, value, true));
+  const hdr = decodeRenderV2Lease(half(), halfBytes);
+  const floatImage = createRenderV2ImageData(hdr, FakeImageData);
+  assert.equal(floatImage.width, 2);
+  assert.equal(floatImage.height, 1);
+  assert.equal(floatImage.data, hdr.data);
+  assert.deepEqual(floatImage.settings, {colorSpace: 'display-p3', pixelFormat: 'rgba-float16'});
+  assert.equal(created.length, 2);
+  assert.throws(() => createRenderV2ImageData(bytes, undefined), /constructor is unavailable/);
+  assert.throws(() => createRenderV2ImageData(bytes, null), /constructor is unavailable/);
 });

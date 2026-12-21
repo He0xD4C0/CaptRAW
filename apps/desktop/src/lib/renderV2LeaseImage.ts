@@ -23,6 +23,15 @@ export interface DecodedRenderV2DisplayP3Float16 {
 }
 export type DecodedRenderV2Frame = DecodedRenderV2Rgba8 | DecodedRenderV2DisplayP3Float16;
 
+export interface RenderV2ImageDataSettings {
+  readonly colorSpace: 'srgb' | 'display-p3';
+  readonly pixelFormat?: 'rgba-float16';
+}
+
+export type RenderV2ImageDataConstructor<T> =
+  new (data: Uint8ClampedArray<ArrayBuffer> | Float16Array<ArrayBuffer>,
+       width: number, height: number, settings: RenderV2ImageDataSettings) => T;
+
 function positiveSafe(value: unknown, name: string): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     throw new TypeError(`${name} must be a positive safe integer`);
@@ -71,4 +80,23 @@ export function decodeRenderV2Lease(
       data: new Float16Array(buffer)};
   }
   throw new TypeError(`unsupported v2 frame encoding: ${String(lease.encoding)}`);
+}
+
+// Adapters for the browser's ImageData constructor. The deployed Chromium
+// accepts Float16Array with pixelFormat rgba-float16 even though the pinned
+// DOM types do not declare that overload yet.
+export function createRenderV2ImageData<T>(
+  decoded: DecodedRenderV2Frame,
+  ImageDataCtor: RenderV2ImageDataConstructor<T> | undefined =
+    (globalThis as unknown as {ImageData?: RenderV2ImageDataConstructor<T>}).ImageData,
+): T {
+  if (typeof ImageDataCtor !== 'function') {
+    throw new TypeError('ImageData constructor is unavailable');
+  }
+  if (decoded.encoding === 'rgba8') {
+    return new ImageDataCtor(decoded.data, decoded.width, decoded.height,
+      {colorSpace: 'srgb'});
+  }
+  return new ImageDataCtor(decoded.data, decoded.width, decoded.height,
+    {colorSpace: 'display-p3', pixelFormat: 'rgba-float16'});
 }

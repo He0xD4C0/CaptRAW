@@ -437,3 +437,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 
 - 新增`apps/desktop/src/lib/renderV2LeaseImage.ts` `decodeRenderV2Lease(lease, bytes)`：验证正安全整数width/height/rowBytes、pixel count不溢出、严格rowBytes=width×bpp、bytes长度=rowBytes×height、encoding/colorSpace契约；rgba8仅srgb→复制独立`Uint8ClampedArray`；rgba16float-le仅display-p3→逐16位little-endian重组到native`Float16Array`（含NaN/Inf/-0保留）。display-p3-linear/rec709-linear暂明确报错（无颜色转换/错误显示）；不保留租约原buffer，调用者可在复制完成后ack。尚未创建ImageData/上传2D/WebGL画布或接到UI组件。
 - 测试5项覆盖字节/alpha/独立复制、subarray、非法字段/长度/overflow、half LE正负/零/subnormal边界/NaN/Inf及linear拒绝。真实pnpm typecheck5/5、build:ui成功、全量unit304(286pass/0fail/18skip)。
+
+
+### ImageData 构造适配（新 Goal Round15）
+
+- `renderV2LeaseImage.ts`新增`createRenderV2ImageData(decoded, ImageDataCtor?)`（泛型可注入构造器）：rgba8传Uint8ClampedArray/宽高/`{colorSpace:'srgb'}`；display-p3 half传Float16Array/宽高/`{colorSpace:'display-p3',pixelFormat:'rgba-float16'}`。构造器缺失/非function抛TypeError；不复制decoded.data、不调用putImageData。测试新增假构造器捕获实参校验两分支+缺失拒绝（源6项）；真实typecheck5/5、unit305(287pass/0fail/18skip)、build:ui成功。仍未创建真实Canvas 2D/WebGL纹理、未绘制UI或验证浏览器Float16 ImageData运行时支持。

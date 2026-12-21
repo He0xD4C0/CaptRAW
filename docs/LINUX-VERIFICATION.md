@@ -369,3 +369,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round14：renderer租约像素解码
 
 - 新增decodeRenderV2Lease：rgba8 sRGB独立复制、display-p3 half-float小端→Float16Array、严格契约/长度、linear暂拒绝；5测试。真typecheck5/5、build:ui、unit304(286pass/0fail/18skip)。未接UI/ImageData/GPU上传。
+
+
+### 新 Goal Round15：ImageData 构造适配
+
+- createRenderV2ImageData适配rgba8/srgb与display-p3 float16并注入构造器测试；源6/6，真typecheck5/5、unit305(287pass/18skip)。未putImageData/真实Canvas/浏览器Float16支持验证或UI绘制。
