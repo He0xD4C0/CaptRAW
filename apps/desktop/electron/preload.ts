@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { CaptRAWAPI } from '@captraw/contracts';
+import type { CaptRAWAPIV2 } from '@captraw/contracts/render-v2';
 const invoke=async(channel:string,...args:unknown[])=>{
   try{return await ipcRenderer.invoke(channel,...args);}
   catch(error){const message=error instanceof Error?error.message:String(error);throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error(?: \[[^\]]+\])?: )?/,''));}
@@ -69,7 +70,8 @@ const api: CaptRAWAPI = {
   }
 };
 contextBridge.exposeInMainWorld('captraw', api);
-contextBridge.exposeInMainWorld('captrawV2', {
+const apiV2: CaptRAWAPIV2 = {
   status:()=>invoke('render-v2:status'),
-  submitIntent:(intent:unknown)=>invoke('render-v2:intent',intent),
-});
+  submitIntent:intent=>invoke('render-v2:intent',intent),
+};
+contextBridge.exposeInMainWorld('captrawV2', apiV2);

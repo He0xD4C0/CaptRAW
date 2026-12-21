@@ -391,3 +391,8 @@ Shell 客户端单测为 [`tests/unit/render-v2-client.test.mjs`](../tests/unit/
 - `apps/desktop/electron/main.ts` 仅当同时设置 `CAPTRAW_RENDER_V2_BINARY`（可执行文件）和 `CAPTRAW_RENDER_V2_LEASE_DIR` 时启动 bridge；可选 `CAPTRAW_RENDER_V2_ARGS` 必须是 JSON 字符串数组。启动失败只记录错误、不阻断 v1 产品。产品默认仍 v1，不自动配置/启动 v2。
 - Electron `protocol.handle('captraw')` 新增 `captraw://lease/<id>` 路由：配置成功交 `bridge.host.handle(request)`；未配置返回 503 JSON `{error:{code:'unavailable'}}`，保留 no-store/CORS。新增主进程 IPC `render-v2:status`（available/leases）与 `render-v2:intent`（未配置明确抛错，否则 host.submitIntent）；`preload.ts` 独立暴露 `window.captrawV2.{status,submitIntent}`，未改动既有 `CaptRAWAPI` 形状。before-quit 调用 `renderV2Bridge.host.dispose()` 与 engine.terminate 清理。
 - 测试：新增 `tests/unit/render-v2-bridge.test.mjs` 3 项，使用真实 fake v2 engine 子进程与临时真实租约文件 verified 启动、HTTP 200 字节、消费 ack 注销、短文件 502、删文件 404、关闭 engine 死亡；文件 reader 负例 traversal/目录/缺失/symlink、返回普通 Uint8Array 归一化。与 ShellHost/engine/lease/client 合并 **47/47 pass**；main/preload/bridge `node --check` 通过。未运行 Electron 实机/UI、未做 TypeScript 7 typecheck 与 Electron/esbuild bundle（无 node_modules），也无真实 v2 产品 Core 二进制/真实像素生成器。
+
+
+### `window.captrawV2` 类型契约（Goal Round34）
+
+- `packages/contracts/render-v2.ts` 新增 `RenderV2ShellStatus{available,leases}`、`CaptRAWAPIV2{status(),submitIntent(intent)}` 与 `declare global Window.captrawV2`；`preload.ts` 按 `CaptRAWAPIV2` 注解独立桥接对象，与 main IPC 返回值/参数一致，不修改既有 `Window.captraw`/`CaptRAWAPI`。bridge+shell-host+契约源测试合并 **36/36 pass**、`node --check` 与 `git diff --check` 通过。仍未执行 TypeScript 7 tsc（无 node_modules）、Electron bundle/实机 UI；仍是可选 env 配置且无真实 v2 产品 Core。

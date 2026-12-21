@@ -203,6 +203,23 @@ export interface RenderIntentResultV2 {
   readonly geometry?: EffectiveGeometry;
 }
 
+// Optional v2 Shell bridge exposed by Electron preload as window.captrawV2.
+// status describes whether the optional v2 engine/bridge was configured;
+// submitIntent forwards a validated render intent to the active v2 engine.
+export interface RenderV2ShellStatus {
+  readonly available: boolean;
+  readonly leases: number;
+}
+export interface CaptRAWAPIV2 {
+  status(): Promise<RenderV2ShellStatus>;
+  submitIntent(intent: RenderIntentV2): Promise<RenderIntentResultV2>;
+}
+declare global {
+  interface Window {
+    captrawV2: CaptRAWAPIV2;
+  }
+}
+
 export function parseRenderIntentResultV2(value: unknown): RenderIntentResultV2 {
   const path = 'render.intent.result';
   const result = asRecord(value, path);
