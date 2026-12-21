@@ -384,3 +384,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round17：无文档挂载面板；Electron启动阻塞记录
 
 - RenderV2Preview无条件挂载，无active文档按钮disabled；生产bundle含面板文案，真typecheck/build/unit307(289pass/18skip)。隐藏Electron启动尝试失败：electron.exe报告v24.22.0与锁定45不一致，Playwright Process failed to launch无诊断；未获得GUI验收证据，清理产物。
+
+
+### 新 Goal Round18：Electron GUI 启动环境诊断
+
+- 确认环境注入`ELECTRON_RUN_AS_NODE=1`导致Round17的electron.exe版本探测被当Node运行时（输出v24.22.0）；electron包与文件版本实为45.0.0。清除环境后直接调用electron.exe --version仍退出0x80000003崩溃，加`--no-sandbox --disable-gpu`后正常输出v45.0.0/exit0。Playwright带这两flag可启动主进程并连接inspector，但随后进程exit3221225477(0xC0000005 access violation)，无应用stderr。未取得欢迎页/可访问性/按钮/截图，GUI验收仍无证据；已清理重装产物/日志。该轮重跑typecheck5/5、build:ui成功，未改功能代码。
