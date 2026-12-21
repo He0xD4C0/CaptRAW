@@ -324,3 +324,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round5：fetch-native 模型包与 notices 校验
 
 - fetch-native 增 opt-in --with-model-packs（复用HTTPS/字节/SHA/缓存/离线/统一原子事务，安装models/<sha256>.bin）与 --notices 本地文件流式SHA核对noticesSha256（下载前拒绝不匹配且不安装）。新增3测试，fetch15+lock25=40/40通过，node --check/git diff --check0。无真实锁/真实远端下载/启动握手。
+
+
+### 新 Goal Round6：模型包测试 Windows canonical 路径修复
+
+- Round5 push触发的JS CI Windows job 290 tests中唯一失败：临时目录 `RUNNER~1` 8.3短路径 vs实现返回`realpath`后的`runneradmin`长路径，指向同一文件。修改测试用`realpath(modelFile)`对照（实现保留canonical安装路径输出），本地fetch15/15通过；远端run `50741171856` **Windows+Ubuntu均success**（Windows 271 pass/18 skip/0 fail）。未改产品取件逻辑/校验门槛。
