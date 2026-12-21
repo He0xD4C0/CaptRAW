@@ -287,3 +287,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### Round30：D3D11 自定义亮度行与全量回归
 
 - SessionRow API/32B cbuffer支持任意有限luminance row；20B模块参数不再仅限默认sRGB行，与CPU `sat::apply`自定义行一致；非有限行/参数拒绝不写输出。Provider smoke扩充行灰度/NaN行；模块smoke通过1966 checks/0fail（+375）。MSVC ON全套22/22 0warnings、WSL GCC 19/19 0warnings；显式CHECK总79,685。仍opt-in单算子DSO，Shell/多算子链/默认启用/最终验收未做。
+
+
+### Goal Round32：RenderV2ShellHost 组合层
+
+- desktop-core 新增 RenderV2ShellHost（publish lease注册、discard仅自动ack未注册租约、consumer经 createFetchLeaseReadV2→protocol.handle、最终ack成功注销、dispose/close）。render-v2 shell-host 与 engine/lease/client 合并测试44/44通过；源 node --check通过。尚未在 Electron main实例化、无真实v2产品Core/真实租约文件reader、未执行tsc构建；原生产品仍v1。
