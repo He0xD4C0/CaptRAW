@@ -424,3 +424,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 ### 新 Goal Round25：chmixer DSO 自动回退接线
 
 - 模块遇恢复类GPU错误转chmixerRgbaf32WithFallback并重置DeviceLost/Error Session；正常GPU smoke53/0fail 0warnings，未注入真实GPU故障/未性能门。
+
+
+### 新 Goal Round26：saturation→chmixer常驻链
+
+- 新增saturationChmixerSession正确性；Win provider smoke4097 bad=0 rc0 0warnings，WSL19/19 0warnings。未性能门/DSO/fallback，总CHECK82,076。

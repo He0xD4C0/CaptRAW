@@ -382,3 +382,8 @@
 ## 22. chmixer DSO 自动回退接线（新 Goal Round25）
 
 - chmixer WIN32模块在共享Session执行遇可恢复错误时，DeviceLost/Error重置Session并转chmixerRgbaf32WithFallback（新会话GPU一次再CPU暂存），其他恢复类直接fallback；非恢复类直接map。正常GPU路径smoke 53checks/0fail 0warnings保持。未注入真实设备丢失/GPU错误验证接线；仍未做性能门或产品默认。
+
+
+## 23. 常驻链 saturation→chmixer（新 Goal Round26）
+
+- 同Session复用现有资源与Chmixer矩阵shader新增saturationChmixerSession，一次上传/两次dispatch/一次读回；GTX1070 provider smoke 4097正确性：CPU参考(饱和度后applyChannelMixerRgb)容差0.1、alpha精确、非法矩阵不写，bad=0 rc0 0warnings；WSL19/19 0warnings。未做性能门槛、DSO组合或CPU fallback链入口，仍opt-in。
