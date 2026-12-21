@@ -452,3 +452,8 @@
 ## 36. 三算子常驻链 performance gate（新 Goal Round46）
 
 - 新增`--triple-chain` benchmark与正式CTest `captraw_d3d11_triple_chain_hardware`：一次上传三dispatch一次读回（sat→chmixer→exposure），CPU三步参考。独立三连speedup P503.4059×/3.3049×/2.8568×、P952.2208×/3.0034×/3.2508×；Windows ON全量 **27/27 0warnings**，门内三连GPU P50 10.8601/9.5094/9.3639ms、speedup P50 3.3237×/3.7094×/3.7721×、P952.7024×/3.5628×/3.4798×，0mismatch/maxAbs0.0234375全部通过。说明把多个轻量矩阵/曝光算子串在重饱和后常驻可维持约3.3–3.8×P50收益，无需读回中间帧；未做DSO/产品自动图。
+
+
+## 37. GPU空闲时全量27项复测（新 Goal Round58）
+
+- 查询nvidia-smi GPU利用率0%、1636MiB占用后重跑Windows MSVC ON全量：**27/27、0warnings**。空闲时三道链门槛均显著高于早期共享争用数据：sat→exposure GPU P50 7.8601/7.7476/7.6962ms，speedup P50 3.9312×/3.9967×/4.0197×、P95 3.8790×/3.8043×/3.8605×；sat→chmixer GPU P50 7.8235/7.6630/7.6335ms，speedup P50 4.1894×/4.2829×/4.3270×、P95 4.0447×/4.0706×/4.1212×；三链GPU P50 8.0526/7.9351/7.8114ms，speedup P50 4.3623×/4.4154×/4.4823×、P95 4.0298×/3.7778×/4.2521×。所有轮0mismatch、maxAbs分别0.046875/0.01171875/0.0234375、thresholdPassed=true。未改变算法/门槛；GPU共享负载会影响绝对值但本次仍满足1.5×。
