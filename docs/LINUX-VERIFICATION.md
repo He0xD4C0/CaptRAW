@@ -440,3 +440,8 @@ dcp_tables 10438、dcp_color 932、colortemp 54080、dcp_apply 1220、softlight 
 
 - 根因：Round19/25旧PID清理卡住导致新端口实例未启；本轮Node独立detached进程启动9335成功。先发现CAPTRAW_E2E_USER_DATA放系统TEMP时Electron报EPERM mkdir preview-cache导致whenReady未处理拒绝、无BrowserWindow；改用仓库工作区普通权限临时userData/lease后真实renderer加载成功。
 - `chromium.connectOverCDP`连接真实CaptRAW Electron45隐藏窗口，目标`captraw://app/index.html` title CaptRAW，无`ELECTRON_RUN_AS_NODE`、带`--no-sandbox --disable-gpu --remote-debugging-port=9335`。Playwright可访问性/角色定位验证欢迎页`Render v2 预览`region可见、`生成 v2 预览`按钮可见且真实disabled、canvas可访问名`v2 租约帧预览`可见、面板boundingBox约321.6×207.4、`window.captrawV2`含ackLease/onEvent/status/submitIntent、`status()={available:true,leases:0}`、无pageerror/consoleerror。这为真实隐藏GUI窗口的DOM/可访问性/布局证据。隐藏窗口Playwright screenshot在fonts loaded后超时，未取得截图；无active文档所以不能点击按钮验证租约绘制/像素，不冒充active编辑/可见桌面/人工验收。新测试进程均清理，仅历史PID20216仍在；仓库node_modules/dist/.turbo/临时目录已清理。
+
+
+### 新 Goal Round29：真实Electron renderer v2 IPC/租约协议全链
+
+- 用工作区临时userData/lease、fake engine env、Electron45 flags与port9336真实隐藏窗口，CDP在页面执行`window.captrawV2`全流程：initial status `{available:true,leases:0}`→onEvent订阅→submitIntent fit(session-ui-1,generation1)→收到1条publish终态lease-fit-1→status leases1→renderer `fetch('captraw://lease/lease-fit-1')` 返回200、512字节全部为3→ackLease返回`{leaseId:'lease-fit-1',acknowledged:true}`→status leases0→故意再fetch返回404。pageErrors为空；consoleErrors仅有故意404探测产生的浏览器`Failed to load resource: ...404 (Not Found)`。自动化脚本因把预期404日志纳入consoleErrors断言返回1，所有业务协议字段正确，不篡改结果。验证了真实preload/main IPC/bridge/fake engine/renderer自定义scheme fetch全链；仍未通过活动文档UI按钮操作（无native engine/active doc），不是用户点击验收。测试进程taskkill清理，node_modules/dist/.turbo/临时目录清理；历史PID20216仍为前轮残留。
